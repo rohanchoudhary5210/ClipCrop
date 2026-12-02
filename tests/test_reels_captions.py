@@ -63,7 +63,8 @@ def test_highlight_one_event_per_word():
     ass = build_ass([CaptionLine("kya haal", 0.0, 0.7, words)], DEFAULT_RECIPE)
     events = [line for line in ass.splitlines() if line.startswith("Dialogue")]
     assert len(events) == 2
-    assert r"{\c&H00D4FF&}kya{\r}" in events[0] and r"{\c&H00D4FF&}haal{\r}" in events[1]
+    mark = r"{\c&H00D4FF&\fscx112\fscy112}"
+    assert mark + r"kya{\r}" in events[0] and mark + r"haal{\r}" in events[1]
 
 
 def test_uppercase_and_brace_escaping():
@@ -75,3 +76,17 @@ def test_uppercase_and_brace_escaping():
 def test_disabled_captions_have_no_events():
     recipe = merge_recipe(DEFAULT_RECIPE, {"captions": {"enabled": False}})
     assert "Dialogue" not in build_ass([CaptionLine("hi", 0.0, 1.0, [])], recipe)
+
+
+def test_highlighted_word_pops():
+    words = [Word("kya", 0.0, 0.3), Word("haal", 0.3, 0.7)]
+    events = [l for l in build_ass([CaptionLine("kya haal", 0.0, 0.7, words)], DEFAULT_RECIPE).splitlines() if l.startswith("Dialogue")]
+    assert r"\fscx112\fscy112" in events[0] and r"\t(0,80,\fscx104\fscy104)" in events[0]
+    assert r"\t(" not in events[1]  # only the line's first word pops the line in
+
+
+def test_build_srt():
+    from creatoros.reels.captions import build_srt
+
+    srt = build_srt([CaptionLine("kya haal", 0.0, 0.7, []), CaptionLine("bhai {x}", 61.25, 62.0, [])])
+    assert srt == "1\n00:00:00,000 --> 00:00:00,700\nkya haal\n\n2\n00:01:01,250 --> 00:01:02,000\nbhai {x}\n"

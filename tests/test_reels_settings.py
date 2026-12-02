@@ -36,3 +36,13 @@ def test_reel_settings_rejects_unknown_brain(reel_workspace):
     _with(reel_workspace, {"default_brain": "gpt"})
     with pytest.raises(ValidationError, match="default_brain"):
         reel_settings(reel_workspace)
+
+
+def test_reel_settings_encoder_and_quality(reel_workspace):
+    assert REEL_DEFAULTS["encoder"] == "auto" and REEL_DEFAULTS["quality"] == "high"
+    _with(reel_workspace, {"encoder": "libx264", "quality": "best"})
+    assert reel_settings(reel_workspace)["quality"] == "best"
+    for bad in ({"encoder": "x265"}, {"quality": "ultra"}):
+        _with(reel_workspace, bad)
+        with pytest.raises(ValidationError, match=next(iter(bad))):
+            reel_settings(reel_workspace)

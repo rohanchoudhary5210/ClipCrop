@@ -36,10 +36,14 @@ A brain that isn't ready is greyed out, with the reason. If a plan is rejected, 
 Optional, in `config.json`:
 
 ```json
-"reels": {"default_brain": "claude", "local_model": "qwen3:4b", "claude_model": null, "ollama_url": "http://127.0.0.1:11434"}
+"reels": {"default_brain": "claude", "local_model": "qwen3:4b", "claude_model": null, "ollama_url": "http://127.0.0.1:11434",
+          "encoder": "auto", "quality": "high"}
 ```
 
 `ollama_url` must point at this computer.
+
+- `encoder`: `auto` uses the Nvidia GPU encoder (NVENC) when it works and falls back to the CPU (`libx264`). You can also set `libx264` or `h264_nvenc` directly. NVENC needs a recent Nvidia driver; FFmpeg 8+ wants driver 610 or newer.
+- `quality`: `standard` (fast, smaller file), `high` or `best` (slow, largest file).
 
 ## Setup
 
@@ -111,6 +115,10 @@ An agent then follows [the reel workflow](../workflows/agency/reel.md). It edits
 ## Captions
 
 Speech is transcribed locally, and Hindi is **transliterated, never translated**, into Hinglish as people type it: "क्या हाल है" becomes "kya haal hai". If a word comes out spelled differently from how you'd type it, add it as a case in `tests/test_reels_transcribe.py`.
+
+The highlighted word is drawn slightly larger, and each caption line pops in. Every exported reel also gets a `.srt` subtitle file with the same name, ready to upload to YouTube or Facebook. It is a sidecar file, not part of what you approve.
+
+Speech is levelled to −15 LUFS so every reel plays at the same loudness, and background music fades out over the last 1.5 seconds.
 
 ## Effects
 

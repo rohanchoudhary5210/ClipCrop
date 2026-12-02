@@ -247,3 +247,26 @@ def test_brief_names_a_separate_agent_plan_file(reel_workspace):
     job, _, _ = planned_job(reel_workspace)
     brief = (reel_workspace.root / job["job_dir"] / "brief.md").read_text(encoding="utf-8")
     assert "agent_plan.json" in brief
+
+
+def test_args_speech_normalized_and_music_fades_out():
+    args = _args(DEFAULT_RECIPE, music="m.mp3")
+    graph = args[args.index("-filter_complex") + 1]
+    assert "loudnorm=I=-15:TP=-1.5:LRA=11" in graph
+    assert "afade=t=out:st=0.500:d=1.500" in graph  # a 2 s reel fades over its last 1.5 s
+
+
+def test_args_take_codec():
+    job = {"clips": [{"path": "a.mp4", "duration": 5.0, "has_audio": True, "width": 1280, "height": 720}],
+           "region_media_path": None, "music_path": None}
+    plan = {"segments": [{"clip": "a.mp4", "in": 0.0, "out": 2.0}]}
+    args = build_ffmpeg_args(Path("/ws"), job, plan, DEFAULT_RECIPE, None, Path("/ws/o.mp4"), codec=["-c:v", "h264_nvenc"])
+    assert args[args.index("-c:v") + 1] == "h264_nvenc" and "libx264" not in args
+
+
+def test_render_writes_srt_beside_reel(reel_workspace):
+    job, _, _ = planned_job(reel_workspace)
+    done = render_job(reel_workspace, job["id"])
+    srt = (reel_workspace.root / done["output_path"]).with_suffix(".srt")
+    text = srt.read_text(encoding="utf-8")
+    assert text.startswith("1\n00:00:") and " --> " in text

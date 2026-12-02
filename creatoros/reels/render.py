@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -11,11 +12,13 @@ from typing import Any
 from creatoros.errors import CreatorOSError
 from creatoros.lifecycle import transition_content, update_content
 from creatoros.reels import ReelError
-from creatoros.reels.captions import build_ass, captions_from_plan
+from creatoros.reels.captions import build_ass, build_srt, captions_from_plan
+from creatoros.reels.encode import pick_encoder, video_args
 from creatoros.reels.effects import effects_status, run_fx, validate_effects, write_fx_plan
 from creatoros.reels.jobs import check_plan, read_transcripts
 from creatoros.reels.media import reel_folders
 from creatoros.reels.recipe import regions
+from creatoros.reels.settings import reel_settings
 from creatoros.reels.tools import require_tool, run_tool
 from creatoros.storage import StorageEngine, read_json, safe_resolve
 
@@ -44,8 +47,23 @@ def _finish(fps: int) -> str:
     return f"setsar=1,fps={fps},format=yuv420p"
 
 
+DEFAULT_CODEC = ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p"]
+MUSIC_FADE_SECONDS = 1.5
+
+
+def _fade_out(total: float) -> str:
+    start = total - MUSIC_FADE_SECONDS
+    return f",afade=t=out:st={start:.3f}:d={MUSIC_FADE_SECONDS:.3f}" if start > 0 else ""
+
+
+def codec_args(storage: StorageEngine, *, final: bool = True) -> list[str]:
+    settings = reel_settings(storage)
+    return video_args(pick_encoder(settings["encoder"]), settings["quality"], final=final)
+
+
 def build_ffmpeg_args(
     root: Path, job: dict[str, Any], plan: dict[str, Any], recipe: dict[str, Any], ass_path: Path | None, out_path: Path,
+    *, codec: list[str] | None = None,
 ) -> list[str]:
     parts = regions(recipe)
     body = parts["footage"]
@@ -69,7 +87,9 @@ def build_ffmpeg_args(
         else:
             graph.append(f"aevalsrc=0:s=48000:c=stereo:d={duration:.3f}[a{index}]")
     count = len(plan["segments"])
-    graph.append("".join(f"[v{i}][a{i}]" for i in range(count)) + f"concat=n={count}:v=1:a=1[body][speech]")
+    graph.append("".join(f"[v{i}][a{i}]" for i in range(count)) + f"concat=n={count}:v=1:a=1[body][raw]")
+    # Even voice level across reels (-15 LUFS, the short-video norm); loudnorm resamples, so set 48 kHz back.
+    graph.append("[raw]loudnorm=I=-15:TP=-1.5:LRA=11,aresample=48000[speech]")
     next_input = count
 
     video = "body"
@@ -98,7 +118,7 @@ def build_ffmpeg_args(
         music = recipe["music"]
         args += ["-stream_loop", "-1", "-i", str(root / job["music_path"])]
         graph.append(f"[{next_input}:a]aformat=sample_rates=48000:channel_layouts=stereo,volume={music['volume']},"
-                     f"atrim=duration={total:.3f}[bed]")
+                     f"atrim=duration={total:.3f}{_fade_out(total)}[bed]")
         if music["duck_under_speech"]:
             graph.append("[speech]asplit=2[voice][key]")
             graph.append("[bed][key]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[ducked]")
@@ -109,7 +129,7 @@ def build_ffmpeg_args(
 
     args += [
         "-filter_complex", ";".join(graph), "-map", f"[{video}]", "-map", f"[{audio}]",
-        "-r", str(fps), "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
+        "-r", str(fps), *(codec or DEFAULT_CODEC),
         "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-t", f"{total:.3f}", str(out_path),
     ]
     return args
@@ -151,11 +171,13 @@ def render_job(storage: StorageEngine, job_id: str) -> dict[str, Any]:
     job_dir = safe_resolve(storage.root, job["job_dir"])
     ass_path = _write_captions(storage, job, plan, recipe, job_dir)
     final, temp = _export_paths(storage, job, content)
+    codec = codec_args(storage)
     storage.update("reel_job", job_id, {"status": "rendering", "error": None})
     final_rel = final.relative_to(storage.root).as_posix()
     try:
-        run_tool(build_ffmpeg_args(storage.root, job, plan, recipe, ass_path, temp), timeout=1800, cwd=job_dir)
+        run_tool(build_ffmpeg_args(storage.root, job, plan, recipe, ass_path, temp, codec=codec), timeout=1800, cwd=job_dir)
         os.replace(temp, final)
+        _copy_srt(job_dir, final)
         return finish_job(storage, job, final_rel)
     except BaseException as exc:  # includes Ctrl+C: clean up and mark failed, never leave 'rendering'
         temp.unlink(missing_ok=True)
@@ -177,7 +199,13 @@ def _write_captions(storage, job, plan, recipe, job_dir: Path) -> Path:
     ass_path = job_dir / "captions.ass"
     lines = captions_from_plan(plan, read_transcripts(storage, job), max_words=recipe["captions"]["max_words"])
     ass_path.write_text(build_ass(lines, recipe), encoding="utf-8")
+    (job_dir / "captions.srt").write_text(build_srt(lines), encoding="utf-8")
     return ass_path
+
+
+def _copy_srt(job_dir: Path, final: Path) -> None:
+    """Upload-ready subtitles beside the exported reel; a sidecar, not part of the approved asset."""
+    final.with_suffix(".srt").write_bytes((job_dir / "captions.srt").read_bytes())
 
 
 def _export_paths(storage, job, content) -> tuple[Path, Path]:
@@ -204,7 +232,8 @@ def ensure_base(storage: StorageEngine, job: dict[str, Any]) -> Path:
         return base
     temp = job_dir / "base.tmp.mp4"
     try:
-        run_tool(build_ffmpeg_args(storage.root, job, plan, recipe, None, temp), timeout=1800, cwd=job_dir)
+        run_tool(build_ffmpeg_args(storage.root, job, plan, recipe, None, temp, codec=codec_args(storage, final=False)),
+                 timeout=1800, cwd=job_dir)
         os.replace(temp, base)
     finally:
         temp.unlink(missing_ok=True)
@@ -212,11 +241,10 @@ def ensure_base(storage: StorageEngine, job: dict[str, Any]) -> Path:
     return base
 
 
-def _burn_captions_args(src: Path, ass_path: Path, out: Path) -> list[str]:
+def _burn_captions_args(src: Path, ass_path: Path, out: Path, codec: list[str] | None = None) -> list[str]:
     return [
         require_tool("ffmpeg"), "-hide_banner", "-loglevel", "error", "-y", "-i", str(src),
-        "-vf", f"subtitles=filename={ass_path.name}", "-c:v", "libx264", "-preset", "medium", "-crf", "20",
-        "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", str(out),
+        "-vf", f"subtitles=filename={ass_path.name}", *(codec or DEFAULT_CODEC), "-c:a", "copy", "-movflags", "+faststart", str(out),
     ]
 
 
@@ -224,8 +252,12 @@ def render_effects(storage: StorageEngine, job_id: str, *, fx=run_fx) -> dict[st
     """Apply the job's saved effects under its captions and attach the result. A failure keeps the previous reel."""
     job = storage.read("reel_job", job_id)
     effects = job.get("effects") or []
-    if not effects:
-        return render_job(storage, job_id)  # an empty list restores the plain reel
+    if not effects:  # an empty list restores the plain reel; a failure still keeps the previous one
+        try:
+            return render_job(storage, job_id)
+        except Exception as exc:  # noqa: BLE001
+            return storage.update("reel_job", job_id, {
+                "status": "done", "step": None, "error": None, "effects_error": f"Effects were not removed: {exc}"})
     job_dir = safe_resolve(storage.root, job["job_dir"])
     fx_out = job_dir / "fx.mp4"
     final = temp = None
@@ -245,8 +277,9 @@ def render_effects(storage: StorageEngine, job_id: str, *, fx=run_fx) -> dict[st
         fx(storage.root, plan_path, base, fx_out, width=recipe["width"])
         ass_path = _write_captions(storage, job, plan, recipe, job_dir)
         final, temp = _export_paths(storage, job, content)
-        run_tool(_burn_captions_args(fx_out, ass_path, temp), timeout=1800, cwd=job_dir)
+        run_tool(_burn_captions_args(fx_out, ass_path, temp, codec_args(storage)), timeout=1800, cwd=job_dir)
         os.replace(temp, final)
+        _copy_srt(job_dir, final)
         return finish_job(storage, job, final.relative_to(storage.root).as_posix(), effects_applied=effects)
     except BaseException as exc:  # includes Ctrl+C: keep the previous reel and never leave the job mid-step
         if temp is not None:
@@ -261,7 +294,8 @@ def render_effects(storage: StorageEngine, job_id: str, *, fx=run_fx) -> dict[st
             raise
         return failed
     finally:
-        fx_out.unlink(missing_ok=True)
+        with contextlib.suppress(OSError):  # a killed fx.py can leave its ffmpeg holding the file on Windows
+            fx_out.unlink(missing_ok=True)
 
 
 def _catalog(storage: StorageEngine) -> dict[str, dict[str, Any]]:

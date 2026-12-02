@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reel renders now use the Nvidia GPU encoder when it works (`reels.encoder`, falling back to the CPU) at a chosen `reels.quality`. Speech is levelled to −15 LUFS, music fades out at the end, the highlighted caption word pops, and each export gets an upload-ready `.srt`. Ideas taken from ReelBot.
 - Added reel **Effects**: after a reel renders, pick effects from the local effects library in the Jobs list, time them by clicking words, preview still frames with captions, and apply. Effects render under the captions. A failed or cancelled effects pass keeps the previous reel. The library stays out of git, public exports and workspace backups. See [Reel Studio](REELS.md#effects).
 - Added Reel Studio phase 2: a **Reel studio** dashboard page with Create reel, Jobs and Reel types panels. A switchable brain plans each edit: Claude (headless, no tools, schema-checked), Local (Ollama on loopback) or an Antigravity handoff. Jobs run in the background one at a time, with progress, Revise, Retry and Cancel, and are recovered after a restart. Reels play in the job list and in Review, streamed with HTTP Range.
 - Fixed workspace path checks that could falsely report a path escape on Windows while another thread held the workspace lock (long-path `\\?\` prefix from `resolve()`).

@@ -88,15 +88,28 @@ def build_ass(lines: list[CaptionLine], recipe: dict[str, Any]) -> str:
     events = []
     for line in lines:
         if style["highlight_color"] and line.words:
-            mark = rf"{{\c&H{_bgr(style['highlight_color'])}&}}"
+            mark = rf"{{\c&H{_bgr(style['highlight_color'])}&\fscx112\fscy112}}"
             for index, word in enumerate(line.words):
                 end = line.words[index + 1].start if index + 1 < len(line.words) else line.end
                 text = " ".join(
                     f"{mark}{_text(w.text, style['uppercase'])}{{\\r}}" if i == index else _text(w.text, style["uppercase"])
                     for i, w in enumerate(line.words)
                 )
-                events.append(f"Dialogue: 0,{_time(word.start)},{_time(end)},Default,,0,0,0,,{pos}{text}")
+                pop = r"{\t(0,80,\fscx104\fscy104)}" if index == 0 else ""  # the line pops in on its first word
+                events.append(f"Dialogue: 0,{_time(word.start)},{_time(end)},Default,,0,0,0,,{pos}{pop}{text}")
         else:
             events.append(f"Dialogue: 0,{_time(line.start)},{_time(line.end)},Default,,0,0,0,,{pos}{_text(line.text, style['uppercase'])}")
     return "\n".join(header + events) + "\n"
 
+
+
+def _srt_time(seconds: float) -> str:
+    ms = int(round(max(0.0, seconds) * 1000))
+    return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
+
+
+def build_srt(lines: list[CaptionLine]) -> str:
+    """Plain subtitles to upload with the reel (YouTube, Facebook), one caption line per cue."""
+    return "\n".join(
+        f"{n}\n{_srt_time(line.start)} --> {_srt_time(line.end)}\n{line.text}\n" for n, line in enumerate(lines, 1)
+    )
