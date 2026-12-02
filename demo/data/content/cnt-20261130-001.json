@@ -1,0 +1,34 @@
+{
+  "id": "cnt-20261130-001",
+  "brand_id": "brand-default",
+  "account_id": "acc-x-default",
+  "project_id": "proj-creatoros-launch",
+  "title": "Why I built a local-first AI content agency",
+  "platform": "x",
+  "format": "post",
+  "status": "scripting",
+  "hook": "Most AI content workflows lose context the moment you close the tab.",
+  "body": "Most AI content workflows lose context the moment you close the tab.\n\nSo I'm organizing my entire content agency in a single local folder:\n- JSON for brands, tasks, and drafts\n- Markdown for agents & skills\n- Any AI assistant can operate it",
+  "cta": "Would you run your content pipeline from a local folder?",
+  "tags": [
+    "local-first",
+    "creatoros"
+  ],
+  "asset_paths": [],
+  "scheduled_for": null,
+  "approval": {
+    "approved": false,
+    "approved_by": null,
+    "approved_at": null,
+    "notes": "Pending human review",
+    "approved_revision": null,
+    "authorization_source": null
+  },
+  "created_at": "2026-11-30T12:00:00+05:30",
+  "updated_at": "2026-11-30T12:00:00+05:30",
+  "schema_version": "2.0.0",
+  "revision": 1,
+  "archived": false,
+  "deleted": false,
+  "is_demo": true
+}

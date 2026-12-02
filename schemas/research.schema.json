@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ResearchFinding",
+  "type": "object",
+  "required": ["id", "schema_version", "revision", "brand_id", "topic", "summary", "sources", "created_at", "updated_at"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "schema_version": { "type": "string" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "brand_id": { "type": "string", "minLength": 1 },
+    "project_id": { "type": ["string", "null"] },
+    "topic": { "type": "string", "minLength": 1 },
+    "summary": { "type": "string" },
+    "key_points": { "type": "array", "items": { "type": "string" } },
+    "sources": { "type": "array", "items": { "type": "string" } },
+    "status": { "enum": ["captured", "reviewed", "needs_evidence"] },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["source", "claim"],
+        "properties": {
+          "source": { "type": "string", "minLength": 1 },
+          "claim": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "review_note": { "type": "string", "minLength": 1 },
+    "reviewed_at": { "type": "string", "format": "date-time" },
+    "confidence": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+    "is_demo": { "type": "boolean" },
+    "archived": { "type": "boolean" },
+    "deleted": { "type": "boolean" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "updated_at": { "type": "string", "format": "date-time" }
+  },
+  "if": { "required": ["status"], "properties": { "status": { "const": "reviewed" } } },
+  "then": {
+    "required": ["evidence", "review_note", "reviewed_at"],
+    "properties": { "evidence": { "minItems": 1 }, "sources": { "minItems": 1 } }
+  }
+}

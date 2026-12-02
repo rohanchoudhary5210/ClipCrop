@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Brand",
+  "type": "object",
+  "required": ["id", "schema_version", "revision", "name", "tagline", "voice", "pillars", "target_audience", "status", "created_at", "updated_at"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "schema_version": { "type": "string" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "tagline": { "type": "string" },
+    "target_audience": { "type": "string" },
+    "pillars": { "type": "array", "items": { "type": "string" } },
+    "voice": {
+      "type": "object",
+      "required": ["tone", "style_rules", "avoid_phrases"],
+      "properties": {
+        "tone": { "type": "array", "items": { "type": "string" } },
+        "style_rules": { "type": "array", "items": { "type": "string" } },
+        "avoid_phrases": { "type": "array", "items": { "type": "string" } },
+        "sample_hooks": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "status": { "type": "string", "enum": ["active", "paused", "archived"] },
+    "is_demo": { "type": "boolean" },
+    "archived": { "type": "boolean" },
+    "archived_at": { "type": ["string", "null"], "format": "date-time" },
+    "deleted": { "type": "boolean" },
+    "deleted_at": { "type": ["string", "null"], "format": "date-time" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "updated_at": { "type": "string", "format": "date-time" }
+  }
+}

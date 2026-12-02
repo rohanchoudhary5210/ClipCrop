@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Session",
+  "type": "object",
+  "required": ["id", "schema_version", "revision", "started_at", "ended_at", "active_brand_id", "active_project_id", "summary", "next_actions"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "schema_version": { "type": "string" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "started_at": { "type": "string", "format": "date-time" },
+    "ended_at": { "type": ["string", "null"], "format": "date-time" },
+    "active_brand_id": { "type": "string" },
+    "active_project_id": { "type": "string" },
+    "objective": { "type": "string" },
+    "summary": { "type": "string" },
+    "completed_work": { "type": "array", "items": { "type": "string" } },
+    "pending_tasks": { "type": "array", "items": { "type": "string" } },
+    "important_decisions": { "type": "array", "items": { "type": "string" } },
+    "changed_records": { "type": "array", "items": { "type": "string" } },
+    "blockers": { "type": "array", "items": { "type": "string" } },
+    "feedback": { "type": "string" },
+    "next_actions": { "type": "array", "items": { "type": "string" } },
+    "archived": { "type": "boolean" },
+    "deleted": { "type": "boolean" }
+  }
+}

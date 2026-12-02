@@ -1,0 +1,122 @@
+# Reel Studio
+
+Reel Studio turns a ClipCrop short-video script and your own clips into an edited 1080×1920 reel. The reel follows the style of a **reel type**, can use a split-screen layout, and has captions in Roman letters. The finished MP4 is attached to the content item, which then waits in review for your approval. Nothing is ever published.
+
+Use it from the dashboard's **Reel studio** page (phase 2) or from chat with any filesystem agent (phase 1). See the [Reel Studio design](superpowers/specs/2026-12-02-reel-studio-design.md).
+
+## Dashboard
+
+Open **Reel studio** in the dashboard sidebar.
+
+1. **Create reel:**
+   - Choose a short video script and a reel type.
+   - Tick your clips in the order they should play. They're numbered.
+   - Optionally choose music, an image or video for the generated half of a split layout, and an instruction.
+   - Choose who plans the edit, then press **Create reel**.
+2. **Jobs** shows each step: Queued → Transcribing → Planning the edit → Rendering → Done. The finished reel plays in the row and waits in **Review** for your approval.
+   - **Revise** ("shorter hook, bigger captions") re-plans and re-renders the same footage.
+   - **Retry** re-runs a failed job, with a different brain if you like.
+   - **Cancel** stops a job that hasn't started a step yet.
+3. **Reel types:** create one from a reference reel in your `style/` folder, or blank. **Edit style** changes the layout, split height, captions, zoom and music without touching JSON.
+
+Jobs run one at a time, so only one model or render uses the graphics card. If the dashboard closes mid-job, the job shows "Interrupted when ClipCrop stopped. Press Retry."
+
+### Who plans the edit (brains)
+
+| Brain | Setup | How it works |
+|---|---|---|
+| **Claude** (default) | Claude Code installed and logged in | Runs in the background on your subscription with **no tools**. It can only return an edit plan, which ClipCrop checks. |
+| **Local** | Install [Ollama](https://ollama.com), then `ollama pull qwen3:4b` | Runs on this computer with no internet. Plans are simpler than Claude's. |
+| **Antigravity** | Antigravity IDE installed | Opens Antigravity on this workspace with a fixed prompt naming the job. Its agent follows `workflows/agency/reel.md`, submits the plan and renders. The job shows "Waiting for Antigravity" until then. |
+
+A brain that isn't ready is greyed out, with the reason. If a plan is rejected, the brain gets one retry with the reasons, and then the job fails with both messages. ClipCrop never switches to a different brain on its own.
+
+### Settings
+
+Optional, in `config.json`:
+
+```json
+"reels": {"default_brain": "claude", "local_model": "qwen3:4b", "claude_model": null, "ollama_url": "http://127.0.0.1:11434"}
+```
+
+`ollama_url` must point at this computer.
+
+## Setup
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[video]"
+.\.venv\Scripts\python.exe -m creatoros doctor
+```
+
+`doctor` reports a `video` section. FFmpeg and ffprobe must be on PATH. The first transcription downloads the speech model (`large-v3-turbo`, about 1.6 GB) into the Hugging Face cache. If the GPU runs out of memory, ClipCrop falls back to the `small` model.
+
+## Folders
+
+Each brand gets `assets/reels/<brand_id>/`:
+
+| Folder | What goes in it |
+|---|---|
+| `raw/` | Your camera clips. ClipCrop never modifies, moves or deletes them. |
+| `style/` | Reference reels you want to copy the style of, plus the frames ClipCrop extracts from them |
+| `music/` | Music beds you own or are licensed to use |
+| `library/` | Images and clips for the generated region of split layouts |
+| `export/` | Rendered reels. Each render gets a new file, and earlier renders are kept. |
+| `jobs/` | One folder per job: transcripts, brief, plans, captions |
+
+Media must be inside the workspace and inside the same brand's folders.
+
+## Reel types
+
+A reel type is a brand's reusable style, stored as a **recipe**:
+
+- `width`, `height`, `fps`: default 1080×1920 at 30.
+- `target_seconds` `{min, max}`, `hook_seconds`, `avg_shot_seconds`.
+- `layout`: `{"kind": "full"}`, or `{"kind": "split", "generated_region": "top"|"bottom", "generated_ratio": 0.2–0.8}`.
+- `captions`: `enabled`, `font`, `size`, `color`, `outline_color`, `outline`, `position` (`auto`|`top`|`center`|`bottom`), `max_words`, `highlight_color` (the current word, or `null`), `uppercase`. `auto` sits on the seam in split layouts and at 70% height otherwise.
+- `zoom`: `punch_in` (1.0–1.6) applied to every `every_n_segments`-th segment.
+- `music`: `volume`, `duck_under_speech`.
+
+```powershell
+creatoros reel analyze assets/reels/<brand>/style/ref.mp4          # measure only
+creatoros reel type create --name "Talking tip" --from-reference assets/reels/<brand>/style/ref.mp4
+creatoros reel type create --name "Split explainer" --recipe-file assets/split.json
+creatoros reel type update <rtype-id> --recipe-file assets/bigger-captions.json
+creatoros reel type list
+```
+
+A recipe file holds only the fields you want to change, for example `{"captions": {"size": 80}}`.
+
+## Jobs
+
+```text
+transcribing → waiting_for_agent → planned → rendering → done
+                                                       ↘ failed (error kept, content untouched)
+```
+
+```powershell
+creatoros reel job create --content <cnt-id> --type <rtype-id> --clip assets/reels/<brand>/raw/take1.mp4 --clip assets/reels/<brand>/raw/broll.mp4 [--music ...] [--region-media ...] [--instruction "..."]
+creatoros reel job show <rjob-id>                 # includes brief_path
+creatoros reel job submit-plan <rjob-id> --plan <path>
+creatoros reel job render <rjob-id>               # --baseline renders without an agent edit
+creatoros reel job list --status waiting_for_agent
+```
+
+The content item must be a `short_video_script` of the same brand. The job transcribes every clip locally, converts the words to Roman letters, finds silences, and writes:
+
+- `brief.md`: the script, your instruction, the recipe, and transcripts with timings.
+- `baseline_plan.json`: all speech in order, with silences cut and clips without audio skipped.
+
+An agent then follows [the reel workflow](../workflows/agency/reel.md). It edits the plan to pick the best takes, submits it, and renders. Plans are checked against `schemas/edit_plan.schema.json` and against the job's real clips and durations. A rejected plan names the segment at fault.
+
+## Captions
+
+Speech is transcribed locally, and Hindi is **transliterated, never translated**, into Hinglish as people type it: "क्या हाल है" becomes "kya haal hai". If a word comes out spelled differently from how you'd type it, add it as a case in `tests/test_reels_transcribe.py`.
+
+## Approval
+
+The render is attached to the content item's `asset_paths` and the item moves to `review`. Owner approval covers the exact bytes of attached files, so **re-rendering after approval clears the approval** and the item returns to review.
+
+## Not yet
+
+- Generated visuals for the split region (HyperFrames), fully automatic reels, the beat editor and cut-on-beat: phase 3. Until then, the generated region shows the image or video you pass with `--region-media`, or a dark fill.
+- App window: phase 4. Voice cloning: separate design.

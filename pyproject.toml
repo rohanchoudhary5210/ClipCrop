@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=77.0.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "creatoros"
+version = "0.2.0"
+description = "Local-first, portable AI-powered personal content management system"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+    "jsonschema>=4.20.0",
+    "filelock>=3.13.0",
+    "cryptography>=41",
+]
+
+[project.optional-dependencies]
+api = ["fastapi>=0.115.0", "pydantic>=2,<3", "uvicorn>=0.30.0"]
+dev = ["pytest>=8.0.0", "httpx>=0.27.0"]
+video = ["faster-whisper>=1.1.0", "indic-transliteration>=2.3.0"]
+
+[project.scripts]
+creatoros = "creatoros.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["creatoros*", "tools*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

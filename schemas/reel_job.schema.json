@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Reel job",
+  "type": "object",
+  "required": [
+    "id",
+    "schema_version",
+    "revision",
+    "brand_id",
+    "content_id",
+    "reel_type_id",
+    "status",
+    "clips",
+    "created_at",
+    "updated_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "schema_version": {
+      "type": "string"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "brand_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "content_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reel_type_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "enum": [
+        "queued",
+        "transcribing",
+        "planning",
+        "waiting_for_agent",
+        "planned",
+        "rendering",
+        "done",
+        "failed"
+      ]
+    },
+    "clips": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "duration",
+          "has_audio",
+          "width",
+          "height"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "duration": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "has_audio": {
+            "type": "boolean"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "music_path": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "region_media_path": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "instruction": {
+      "type": "string"
+    },
+    "job_dir": {
+      "type": "string"
+    },
+    "plan_path": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "output_path": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "error": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "content_revision_rendered": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "archived": {
+      "type": "boolean"
+    },
+    "deleted": {
+      "type": "boolean"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "brain": {
+      "enum": [
+        "local",
+        "claude",
+        "antigravity",
+        "agent"
+      ]
+    },
+    "revisions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

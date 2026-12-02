@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Node / Dashboard
+dashboard/node_modules/
+dashboard/dist/
+dashboard/.vite/
+dashboard/web/node_modules/
+dashboard/web/dist/
+dashboard/web/.vite/
+
+# Private workspace state
+/config.json
+/data/
+/assets/
+/logs/
+/backups/
+/docs/TASKS.md
+/release/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local secrets (if ever added for optional adapters)
+.env
+.env.*
+!.env.example
+*.secret.json
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Agent scratch
+.superpowers/

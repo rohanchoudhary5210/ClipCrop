@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Handover checkpoint",
+  "type": "object",
+  "required": ["updated_at", "updated_by", "objective", "active_brand_id", "active_project_id", "completed_work", "pending_tasks", "important_decisions", "changed_records", "blockers", "next_recommended_actions"],
+  "properties": {
+    "updated_at": { "type": "string", "format": "date-time" },
+    "updated_by": { "type": "string" },
+    "objective": { "type": "string" },
+    "active_brand_id": { "type": "string" },
+    "active_project_id": { "type": "string" },
+    "completed_work": { "$ref": "#/$defs/notes" },
+    "pending_tasks": { "$ref": "#/$defs/notes" },
+    "important_decisions": { "$ref": "#/$defs/notes" },
+    "changed_records": { "$ref": "#/$defs/notes" },
+    "blockers": { "$ref": "#/$defs/notes" },
+    "next_recommended_actions": { "$ref": "#/$defs/notes" }
+  },
+  "$defs": {
+    "notes": { "type": "array", "items": { "type": "string" } }
+  }
+}

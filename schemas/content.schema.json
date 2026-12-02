@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Content",
+  "type": "object",
+  "required": ["id", "schema_version", "revision", "brand_id", "account_id", "title", "platform", "format", "status", "body", "approval", "created_at", "updated_at"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "schema_version": { "type": "string" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "content_revision": { "type": "integer", "minimum": 1 },
+    "brand_id": { "type": "string", "minLength": 1 },
+    "account_id": { "type": "string", "minLength": 1 },
+    "project_id": { "type": ["string", "null"] },
+    "series_id": { "type": ["string", "null"] },
+    "idea_id": { "type": "string", "minLength": 1 },
+    "title": { "type": "string", "minLength": 1 },
+    "platform": { "type": "string", "enum": ["x", "linkedin", "instagram", "youtube_shorts", "tiktok", "newsletter"] },
+    "format": { "type": "string", "enum": ["post", "thread", "carousel", "short_video_script", "newsletter_issue"] },
+    "status": {
+      "type": "string",
+      "enum": [
+        "idea",
+        "research",
+        "scripting",
+        "review",
+        "approved",
+        "recording",
+        "editing",
+        "ready",
+        "scheduled",
+        "published",
+        "analyzed",
+        "rejected",
+        "archived",
+        "cancelled",
+        "revision_requested"
+      ]
+    },
+    "hook": { "type": "string" },
+    "body": { "type": "string" },
+    "caption": { "type": "string" },
+    "cta": { "type": "string" },
+    "tags": { "type": "array", "items": { "type": "string" } },
+    "asset_paths": { "type": "array", "items": { "type": "string" } },
+    "scheduled_for": { "type": ["string", "null"], "format": "date-time" },
+    "approval": {
+      "type": "object",
+      "required": ["approved", "approved_by", "approved_at", "approved_revision"],
+      "properties": {
+        "approved": { "type": "boolean" },
+        "approved_by": { "type": ["string", "null"] },
+        "approved_at": { "type": ["string", "null"], "format": "date-time" },
+        "approved_revision": { "type": ["integer", "null"] },
+        "authorization_source": { "enum": ["owner_signature", "human_interactive", "human_signed_token", null] },
+        "grant_id": { "type": "string", "pattern": "^apv-[0-9a-f]{32}$" },
+        "content_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "signature": { "type": "string", "minLength": 1 },
+        "notes": { "type": "string" }
+      }
+    },
+    "is_demo": { "type": "boolean" },
+    "archived": { "type": "boolean" },
+    "deleted": { "type": "boolean" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "updated_at": { "type": "string", "format": "date-time" }
+  }
+}

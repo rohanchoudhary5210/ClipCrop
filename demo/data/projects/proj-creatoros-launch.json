@@ -1,0 +1,18 @@
+{
+  "id": "proj-creatoros-launch",
+  "brand_id": "brand-default",
+  "name": "CreatorOS Launch Series",
+  "goal": "Introduce local-first AI content management across X and LinkedIn",
+  "target_platforms": [
+    "x",
+    "linkedin"
+  ],
+  "status": "active",
+  "created_at": "2026-11-30T12:00:00+05:30",
+  "updated_at": "2026-11-30T12:00:00+05:30",
+  "schema_version": "2.0.0",
+  "revision": 1,
+  "archived": false,
+  "deleted": false,
+  "is_demo": true
+}

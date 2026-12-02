@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Decision",
+  "type": "object",
+  "required": ["id", "schema_version", "revision", "title", "status", "decision", "rationale", "created_at"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "schema_version": { "type": "string" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "brand_id": { "type": ["string", "null"] },
+    "project_id": { "type": ["string", "null"] },
+    "title": { "type": "string", "minLength": 1 },
+    "status": { "type": "string", "enum": ["proposed", "accepted", "superseded"] },
+    "decision": { "type": "string" },
+    "rationale": { "type": "string" },
+    "archived": { "type": "boolean" },
+    "deleted": { "type": "boolean" },
+    "is_demo": { "type": "boolean" },
+    "created_at": { "type": "string", "format": "date-time" }
+  }
+}

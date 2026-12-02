@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Approval event",
+  "type": "object",
+  "required": ["id", "schema_version", "revision", "content_id", "grant_id", "event", "actor", "created_at"],
+  "properties": {
+    "id": { "type": "string" },
+    "schema_version": { "type": "string" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "content_id": { "type": "string", "minLength": 1 },
+    "grant_id": { "type": "string", "pattern": "^apv-[0-9a-f]{32}$" },
+    "event": { "enum": ["granted", "revoked"] },
+    "actor": { "type": "string" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "approval": { "type": "object" },
+    "reason": { "type": "string", "minLength": 1 }
+  },
+  "if": { "properties": { "event": { "const": "granted" } } },
+  "then": { "required": ["approval"] },
+  "else": { "required": ["reason"] }
+}

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Task",
+  "type": "object",
+  "required": ["id", "schema_version", "revision", "title", "status", "priority", "created_at", "updated_at"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "schema_version": { "type": "string" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "brand_id": { "type": ["string", "null"] },
+    "project_id": { "type": ["string", "null"] },
+    "account_id": { "type": ["string", "null"] },
+    "workflow": { "type": "string", "minLength": 1 },
+    "title": { "type": "string", "minLength": 1 },
+    "description": { "type": "string" },
+    "status": {
+      "type": "string",
+      "enum": ["backlog", "assigned", "in_progress", "blocked", "review", "completed", "cancelled"]
+    },
+    "priority": { "type": "string", "enum": ["low", "medium", "high", "urgent"] },
+    "owner_agent": { "type": ["string", "null"] },
+    "dependencies": { "type": "array", "items": { "type": "string" } },
+    "expected_deliverables": { "type": "array", "items": { "type": "string" } },
+    "due_date": { "type": ["string", "null"] },
+    "review_required": { "type": "boolean" },
+    "completion_criteria": { "type": "string" },
+    "activity_history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["timestamp", "event"],
+        "properties": {
+          "timestamp": { "type": "string" },
+          "event": { "type": "string" },
+          "actor": { "type": "string" },
+          "note": { "type": "string" }
+        }
+      }
+    },
+    "is_demo": { "type": "boolean" },
+    "archived": { "type": "boolean" },
+    "deleted": { "type": "boolean" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "updated_at": { "type": "string", "format": "date-time" }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "id": "acc-x-default",
+  "brand_id": "brand-default",
+  "platform": "x",
+  "handle": "@creator_handle",
+  "display_name": "Personal Creator (X)",
+  "posting_cadence": "5x/week",
+  "constraints": {
+    "max_chars": 280,
+    "hashtag_limit": 2
+  },
+  "status": "active",
+  "created_at": "2026-11-30T12:00:00+05:30",
+  "updated_at": "2026-11-30T12:00:00+05:30",
+  "schema_version": "2.0.0",
+  "revision": 1,
+  "archived": false,
+  "deleted": false,
+  "is_demo": true
+}

@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Reel type",
+  "type": "object",
+  "required": ["id", "schema_version", "revision", "brand_id", "name", "recipe", "created_at", "updated_at"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "schema_version": { "type": "string" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "brand_id": { "type": "string", "minLength": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "description": { "type": "string" },
+    "recipe": { "$ref": "#/$defs/recipe" },
+    "reference_paths": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "measured": { "type": "object" },
+    "archived": { "type": "boolean" },
+    "deleted": { "type": "boolean" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "updated_at": { "type": "string", "format": "date-time" }
+  },
+  "$defs": {
+    "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+    "recipe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height", "fps", "target_seconds", "hook_seconds", "avg_shot_seconds", "layout", "captions", "zoom", "music"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 240, "maximum": 4096, "multipleOf": 2 },
+        "height": { "type": "integer", "minimum": 240, "maximum": 4096, "multipleOf": 2 },
+        "fps": { "type": "integer", "minimum": 12, "maximum": 60 },
+        "target_seconds": {
+          "type": "object", "additionalProperties": false, "required": ["min", "max"],
+          "properties": { "min": { "type": "number", "minimum": 1 }, "max": { "type": "number", "minimum": 1 } }
+        },
+        "hook_seconds": { "type": "number", "minimum": 0.5, "maximum": 15 },
+        "avg_shot_seconds": { "type": "number", "minimum": 0.2, "maximum": 60 },
+        "layout": {
+          "type": "object",
+          "required": ["kind"],
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "properties": { "kind": { "const": "full" } }
+            },
+            {
+              "additionalProperties": false,
+              "required": ["kind", "generated_region", "generated_ratio"],
+              "properties": {
+                "kind": { "const": "split" },
+                "generated_region": { "enum": ["top", "bottom"] },
+                "generated_ratio": { "type": "number", "minimum": 0.2, "maximum": 0.8 }
+              }
+            }
+          ]
+        },
+        "captions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "font", "size", "color", "outline_color", "outline", "position", "max_words", "highlight_color", "uppercase"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "font": { "type": "string", "minLength": 1 },
+            "size": { "type": "integer", "minimum": 12, "maximum": 300 },
+            "color": { "$ref": "#/$defs/color" },
+            "outline_color": { "$ref": "#/$defs/color" },
+            "outline": { "type": "number", "minimum": 0, "maximum": 20 },
+            "position": { "enum": ["auto", "top", "center", "bottom"] },
+            "max_words": { "type": "integer", "minimum": 1, "maximum": 12 },
+            "highlight_color": { "oneOf": [{ "$ref": "#/$defs/color" }, { "type": "null" }] },
+            "uppercase": { "type": "boolean" }
+          }
+        },
+        "zoom": {
+          "type": "object", "additionalProperties": false, "required": ["punch_in", "every_n_segments"],
+          "properties": {
+            "punch_in": { "type": "number", "minimum": 1.0, "maximum": 1.6 },
+            "every_n_segments": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "music": {
+          "type": "object", "additionalProperties": false, "required": ["volume", "duck_under_speech"],
+          "properties": {
+            "volume": { "type": "number", "minimum": 0, "maximum": 1 },
+            "duck_under_speech": { "type": "boolean" }
+          }
+        }
+      }
+    }
+  }
+}

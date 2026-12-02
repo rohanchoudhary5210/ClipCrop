@@ -1,0 +1,36 @@
+{
+  "system": {
+    "name": "ClipCrop",
+    "version": "0.2.0",
+    "schema_version": "2.0.0",
+    "local_first": true,
+    "active_brand_id": "",
+    "active_project_id": ""
+  },
+  "paths": {
+    "agents": "agents",
+    "skills": "skills",
+    "workflows": "workflows",
+    "data": "data",
+    "schemas": "schemas",
+    "tools": "tools",
+    "dashboard": "dashboard",
+    "assets": "assets",
+    "logs": "logs",
+    "backups": "backups",
+    "tests": "tests",
+    "docs": "docs"
+  },
+  "governance": {
+    "require_human_approval_before_publish": true,
+    "auto_backup_on_session_end": true,
+    "max_backup_snapshots": 20,
+    "enforce_schema_validation": true
+  },
+  "platforms": ["x", "linkedin", "instagram", "youtube_shorts", "tiktok", "newsletter"],
+  "dashboard": {
+    "api_host": "127.0.0.1",
+    "api_port": 8420,
+    "frontend_port": 5173
+  }
+}

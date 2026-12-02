@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Idea",
+  "type": "object",
+  "required": ["id", "schema_version", "revision", "brand_id", "title", "angle", "status", "created_at", "updated_at"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "schema_version": { "type": "string" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "brand_id": { "type": "string", "minLength": 1 },
+    "project_id": { "type": ["string", "null"] },
+    "title": { "type": "string", "minLength": 1 },
+    "angle": { "type": "string" },
+    "target_platforms": { "type": "array", "items": { "type": "string" } },
+    "pillar": { "type": "string" },
+    "status": { "type": "string", "enum": ["captured", "validated", "selected", "promoted", "parked", "archived"] },
+    "selected_at": { "type": "string", "format": "date-time" },
+    "selection_note": { "type": "string", "minLength": 1 },
+    "research_ids": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+    "promoted_content_id": { "type": ["string", "null"] },
+    "tags": { "type": "array", "items": { "type": "string" } },
+    "is_demo": { "type": "boolean" },
+    "archived": { "type": "boolean" },
+    "deleted": { "type": "boolean" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "updated_at": { "type": "string", "format": "date-time" }
+  }
+}

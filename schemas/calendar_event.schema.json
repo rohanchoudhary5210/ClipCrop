@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CalendarEvent",
+  "type": "object",
+  "required": ["id", "schema_version", "revision", "brand_id", "title", "scheduled_at", "platform", "status", "created_at", "updated_at"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "schema_version": { "type": "string" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "brand_id": { "type": "string", "minLength": 1 },
+    "project_id": { "type": ["string", "null"] },
+    "account_id": { "type": ["string", "null"] },
+    "content_id": { "type": ["string", "null"] },
+    "title": { "type": "string", "minLength": 1 },
+    "platform": { "type": "string", "enum": ["x", "linkedin", "instagram", "youtube_shorts", "tiktok", "newsletter"] },
+    "scheduled_at": { "type": "string", "format": "date-time" },
+    "status": { "type": "string", "enum": ["tentative", "confirmed", "published", "cancelled"] },
+    "note": { "type": "string" },
+    "approval_grant_id": { "type": "string", "minLength": 1 },
+    "is_demo": { "type": "boolean" },
+    "archived": { "type": "boolean" },
+    "deleted": { "type": "boolean" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "updated_at": { "type": "string", "format": "date-time" }
+  }
+}
