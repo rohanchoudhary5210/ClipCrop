@@ -85,10 +85,17 @@ export type ReelType = { id: string; name: string; revision: number; recipe: Rec
 export type ReelJob = {
   id: string; revision: number; status: string; brain?: string; content_id: string; reel_type_id: string;
   error?: string | null; video_url?: string | null; created_at: string; revisions?: string[];
+  effects?: Effect[]; effects_applied?: Effect[] | null; effects_error?: string | null; step?: "effects" | null;
 };
-export type ReelTask = { id: string; status: "running" | "done" | "failed"; name?: string; error?: string | null };
+export type Effect = { fx: string; start: number; end: number; text?: string; options: Record<string, string> };
+export type EffectItem = { name: string; description: string; options: string[] };
+export type EffectCatalog = { available: true; items: EffectItem[] } | { available: false; detail: string };
+export type ReelTask = {
+  id: string; status: "running" | "done" | "failed"; name?: string; error?: string | null;
+  kind?: string; job_id?: string; images?: string[];
+};
 export type ReelsData = {
   types: ReelType[]; jobs: ReelJob[]; scripts: {id: string; title: string; status: string}[];
   media: {raw: string[]; style: string[]; music: string[]; library: string[]};
-  brains: Record<BrainName, BrainStatus>; default_brain: string; tasks: ReelTask[];
+  brains: Record<BrainName, BrainStatus>; default_brain: string; tasks: ReelTask[]; effects: EffectCatalog;
 };

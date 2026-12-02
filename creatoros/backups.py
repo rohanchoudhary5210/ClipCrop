@@ -29,7 +29,10 @@ def _backup_files(root: Path, scope: str):
         raise PathSecurityError(f"Aliased backup source: '{start}'.")
     for directory, folders, names in os.walk(start):
         base = Path(directory)
-        folders[:] = sorted(name for name in folders if name not in EXCLUDED_DIRS and not name.endswith(".egg-info"))
+        folders[:] = sorted(
+            name for name in folders if name not in EXCLUDED_DIRS and not name.endswith(".egg-info")
+            and not (base == root and name == "effects")  # the separately licensed effects library install
+        )
         for name in folders:
             folder = base / name
             if folder.is_symlink() or folder.resolve() != folder:

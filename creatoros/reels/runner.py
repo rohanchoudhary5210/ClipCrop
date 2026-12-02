@@ -15,11 +15,12 @@ from creatoros.reels.analyze import analyze_reference, create_reel_type
 from creatoros.reels.brains import BrainUnavailable, handoff_antigravity, make_plan
 from creatoros.reels.jobs import add_revision, prepare_job, submit_plan
 from creatoros.reels.recipe import merge_recipe
-from creatoros.reels.render import render_job
+from creatoros.reels.render import check_effects_list, check_frames, render_effects, render_job
 from creatoros.reels.settings import ALL_BRAINS
 from creatoros.storage import StorageEngine, atomic_write_json, safe_resolve
 
 INTERRUPTED = "Interrupted when ClipCrop stopped. Press Retry."
+EFFECTS_INTERRUPTED = "Interrupted when ClipCrop stopped. Press Apply effects again."
 _INTERRUPTIBLE = {"queued", "transcribing", "planning"}
 _PLANNING_BRAINS = {"local", "claude"}
 # Only the runner moves local/claude jobs through these; Antigravity or a chat agent renders in its own process.
@@ -33,7 +34,7 @@ def _log_failure(future: Future) -> None:
 
 
 def _fail(storage: StorageEngine, job_id: str, message: str) -> dict[str, Any]:
-    return storage.update("reel_job", job_id, {"status": "failed", "error": message})
+    return storage.update("reel_job", job_id, {"status": "failed", "error": message, "step": None})
 
 
 def _plan_and_render(storage, job_id, brain, planner, renderer) -> dict[str, Any]:
@@ -81,13 +82,16 @@ def _prepared(storage: StorageEngine, job: dict[str, Any]) -> bool:
 
 def run_job(
     storage: StorageEngine, job_id: str, *, transcriber: Callable | None = None, planner: Callable = make_plan,
-    handoff: Callable = handoff_antigravity, renderer: Callable = render_job,
+    handoff: Callable = handoff_antigravity, renderer: Callable = render_job, effects_renderer: Callable = render_effects,
 ) -> dict[str, Any]:
     """Advance a queued job as far as its brain allows. Job errors end in 'failed'; this returns the record."""
     try:
         job = storage.read("reel_job", job_id)
         if job["status"] != "queued":  # cancelled (or otherwise moved on) while it waited in the queue
             return job
+        if job.get("step") == "effects":  # effects never re-plan; their failures keep the job 'done'
+            storage.update("reel_job", job_id, {"status": "rendering"})
+            return effects_renderer(storage, job_id)
         if not _prepared(storage, job):
             try:
                 job = prepare_job(storage, job_id, transcriber=transcriber or transcription.transcribe)
@@ -98,6 +102,15 @@ def run_job(
         return _fail(storage, job_id, str(exc) or type(exc).__name__)
 
 
+def queue_effects(storage: StorageEngine, job_id: str, effects: list[dict[str, Any]]) -> dict[str, Any]:
+    """Save the owner's effects and queue the job for an effects render at once (the page shows it queued)."""
+    job = storage.read("reel_job", job_id)
+    if job["status"] != "done" or not job.get("output_path"):
+        raise ReelError("Only a finished reel can get effects.")
+    effects = check_effects_list(storage, job, effects)
+    return storage.update("reel_job", job_id, {"effects": effects, "status": "queued", "step": "effects", "effects_error": None})
+
+
 def request_revision(storage: StorageEngine, job_id: str, instruction: str, brain: str) -> dict[str, Any]:
     """Record a revision and queue the job at once, so the page shows it queued and offers no second Revise."""
     if brain not in ALL_BRAINS:
@@ -106,7 +119,7 @@ def request_revision(storage: StorageEngine, job_id: str, instruction: str, brai
     if job["status"] not in {"done", "failed"} or not _prepared(storage, job):
         raise ReelError("Only a finished or failed job with transcripts can be revised.")
     add_revision(storage, job_id, instruction)
-    return storage.update("reel_job", job_id, {"status": "queued", "brain": brain, "error": None})
+    return storage.update("reel_job", job_id, {"status": "queued", "brain": brain, "error": None, "step": None})
 
 
 def revise_job(storage: StorageEngine, job_id: str, instruction: str, brain: str, **pipeline: Any) -> dict[str, Any]:
@@ -121,7 +134,7 @@ def retry_job(storage: StorageEngine, job_id: str, brain: str) -> dict[str, Any]
     job = storage.read("reel_job", job_id)
     if job["status"] != "failed":
         raise ReelError(f"Only failed jobs can be retried (this one is {job['status']}).")
-    return storage.update("reel_job", job_id, {"status": "queued", "brain": brain, "error": None})
+    return storage.update("reel_job", job_id, {"status": "queued", "brain": brain, "error": None, "step": None})
 
 
 class ReelRunner:
@@ -180,16 +193,42 @@ class ReelRunner:
         with self._lock:
             return [dict(task) for task in self._tasks.values()]
 
+    def apply_effects(self, job_id: str) -> None:
+        """Run a job that queue_effects queued; run_job sends it to the effects render."""
+        self.enqueue(job_id)
+
+    def check_effects(self, job_id: str, effects: list[dict[str, Any]]) -> str:
+        task_id = f"task-{uuid.uuid4().hex[:12]}"
+        task = {"id": task_id, "kind": "effects_check", "job_id": job_id, "status": "running", "images": [], "error": None}
+        with self._lock:
+            self._tasks[task_id] = task
+
+        def work() -> None:
+            try:
+                task.update(status="done", images=check_frames(self.storage, job_id, effects))
+            except Exception as exc:  # noqa: BLE001
+                task.update(status="failed", error=str(exc) or type(exc).__name__)
+        self._submit(task_id, work)
+        return task_id
+
     def recover(self) -> list[str]:
-        """After a restart, jobs that were mid-step cannot resume: mark them failed so Retry is offered."""
+        """After a restart, jobs that were mid-step cannot resume: mark them failed so Retry is offered.
+
+        An interrupted effects render goes back to 'done' with its previous reel instead; it never re-plans.
+        """
+        jobs = self.storage.list("reel_job")
+        effects = [job["id"] for job in jobs if job.get("step") == "effects"]
+        for job_id in effects:
+            self.storage.update("reel_job", job_id, {"status": "done", "step": None, "effects_error": EFFECTS_INTERRUPTED})
         stuck = [
-            job["id"] for job in self.storage.list("reel_job")
-            if job["status"] in _INTERRUPTIBLE
-            or (job["status"] in _RUNNER_DRIVEN and job.get("brain") in _PLANNING_BRAINS)
+            job["id"] for job in jobs
+            if job.get("step") != "effects" and (
+                job["status"] in _INTERRUPTIBLE
+                or (job["status"] in _RUNNER_DRIVEN and job.get("brain") in _PLANNING_BRAINS))
         ]
         for job_id in stuck:
             _fail(self.storage, job_id, INTERRUPTED)
-        return stuck
+        return effects + stuck
 
     def shutdown(self, *, wait: bool = True) -> None:
         self._pool.shutdown(wait=wait, cancel_futures=not wait)

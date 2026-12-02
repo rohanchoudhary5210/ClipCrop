@@ -400,3 +400,19 @@ dialog .fields { margin-top: 1.2rem; }
 .recipe-form fieldset { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); align-items: end; }
 .recipe-form .primary { grid-column: 1 / -1; justify-self: start; }
 input[type="color"] { min-height: 2.4rem; padding: .2rem; }
+
+.effects { margin-top: .65rem; }
+.effects fieldset { border: 0; margin: 0; padding: .65rem .82rem; min-width: 0; }
+.effects fieldset:disabled { opacity: .55; }
+.word-strip { display: flex; flex-wrap: wrap; gap: .15rem; max-height: 7rem; overflow-y: auto; margin-bottom: .55rem; }
+.effect-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+.effect-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .45rem; padding: .45rem;
+  border: 1px solid var(--line); border-radius: .5rem; }
+.effect-row.focused { border-color: var(--accent); }
+.effect-row .compact { display: grid; gap: .2rem; font-size: .85rem; }
+.effect-row input[type="number"] { width: 5.5rem; }
+.effect-row .option input { width: 6.5rem; }
+.effect-row .grow { flex: 1 1 10rem; }
+.row-buttons { display: flex; gap: .1rem; margin-left: auto; }
+.check-frames { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .55rem; }
+.check-frames img { width: 9rem; aspect-ratio: 9 / 16; object-fit: cover; border-radius: .45rem; background: #000; }

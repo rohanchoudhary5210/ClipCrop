@@ -51,7 +51,7 @@ def ws(tmp_path: Path, monkeypatch) -> Path:
     def ignore(directory: str, names: list[str]) -> set[str]:
         ignored = set(ignore_runtime(directory, names))
         if Path(directory) == WORKSPACE_ROOT:
-            ignored.update({"data", "assets"})
+            ignored.update({"data", "assets", "effects"})
         return ignored
 
     shutil.copytree(
@@ -955,3 +955,17 @@ with s.transaction("concurrent_test"):
         current = storage.read(kind, record_id)
         assert current["revision"] == 3 and "[a]" in current[field] and "[b]" in current[field]
     assert [record["state"] for record in list_transactions(ws) if record.get("operation") == "concurrent_test"] == ["committed", "committed"]
+
+
+def test_workspace_backup_skips_effects_library_only(ws: Path) -> None:
+    # The effects library is a separately licensed local install: never copy it into a backup.
+    (ws / "effects" / "scripts").mkdir(parents=True)
+    (ws / "effects" / "scripts" / "fx.py").write_text("print()", encoding="utf-8")
+    nested = ws / "assets" / "reels" / "brand-x" / "effects"
+    nested.mkdir(parents=True)
+    (nested / "keep.txt").write_text("mine", encoding="utf-8")
+    info = create_backup(ws, scope="workspace")
+    with zipfile.ZipFile(ws / info["path"]) as archive:
+        names = archive.namelist()
+    assert not any(name.startswith("effects/") for name in names)
+    assert "assets/reels/brand-x/effects/keep.txt" in names
