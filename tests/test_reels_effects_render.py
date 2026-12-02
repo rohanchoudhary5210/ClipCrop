@@ -103,3 +103,35 @@ def test_space_and_apostrophe_workspace(tmp_path):
     with_effects(storage, job, SPOT)
     result = render_effects(storage, job["id"])
     assert result["effects_error"] is None and result["effects_applied"] == SPOT
+
+
+def test_empty_apply_failure_stays_done_and_clears_step(done_job):
+    from creatoros.reels import ReelError
+
+    storage, job = done_job
+    with_effects(storage, job, [])
+    with patch("creatoros.reels.render.render_job", side_effect=ReelError("disk full")):
+        result = render_effects(storage, job["id"])
+    assert result["status"] == "done" and result["step"] is None and "disk full" in result["effects_error"]
+    assert result["output_path"] == job["output_path"]
+
+
+def test_locked_fx_output_does_not_fail_the_job(done_job):
+    from pathlib import Path
+
+    storage, job = done_job
+    with_effects(storage, job, SPOT)
+    real_unlink = Path.unlink
+
+    def locked(self, missing_ok=False):
+        if self.name == "fx.mp4":
+            raise PermissionError("in use by another process")
+        return real_unlink(self, missing_ok=missing_ok)
+
+    def failing_fx(root, plan, src, dst, **kw):
+        dst.write_bytes(b"partial")
+        raise TimeoutError("fx.py timed out")
+
+    with patch.object(Path, "unlink", locked):
+        result = render_effects(storage, job["id"], fx=failing_fx)
+    assert result["status"] == "done" and "timed out" in result["effects_error"]

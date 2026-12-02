@@ -363,3 +363,14 @@ def test_check_effects_task_lists_pngs(rendered):
     checks = storage.root / job["job_dir"] / "checks"
     assert len(task["images"]) == 2 and all((checks / name).is_file() for name in task["images"])
     assert storage.read("reel_job", job["id"])["status"] == "done"  # checking never changes the job
+
+
+
+def test_revise_and_retry_clear_a_stale_effects_step(rendered):
+    storage, job = rendered
+    storage.update("reel_job", job["id"], {"step": "effects"})
+    assert request_revision(storage, job["id"], "Shorter hook", "claude")["step"] is None
+    storage.update("reel_job", job["id"], {"status": "failed", "step": "effects"})
+    from creatoros.reels.runner import retry_job
+
+    assert retry_job(storage, job["id"], "claude")["step"] is None

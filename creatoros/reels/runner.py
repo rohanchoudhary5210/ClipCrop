@@ -34,7 +34,7 @@ def _log_failure(future: Future) -> None:
 
 
 def _fail(storage: StorageEngine, job_id: str, message: str) -> dict[str, Any]:
-    return storage.update("reel_job", job_id, {"status": "failed", "error": message})
+    return storage.update("reel_job", job_id, {"status": "failed", "error": message, "step": None})
 
 
 def _plan_and_render(storage, job_id, brain, planner, renderer) -> dict[str, Any]:
@@ -119,7 +119,7 @@ def request_revision(storage: StorageEngine, job_id: str, instruction: str, brai
     if job["status"] not in {"done", "failed"} or not _prepared(storage, job):
         raise ReelError("Only a finished or failed job with transcripts can be revised.")
     add_revision(storage, job_id, instruction)
-    return storage.update("reel_job", job_id, {"status": "queued", "brain": brain, "error": None})
+    return storage.update("reel_job", job_id, {"status": "queued", "brain": brain, "error": None, "step": None})
 
 
 def revise_job(storage: StorageEngine, job_id: str, instruction: str, brain: str, **pipeline: Any) -> dict[str, Any]:
@@ -134,7 +134,7 @@ def retry_job(storage: StorageEngine, job_id: str, brain: str) -> dict[str, Any]
     job = storage.read("reel_job", job_id)
     if job["status"] != "failed":
         raise ReelError(f"Only failed jobs can be retried (this one is {job['status']}).")
-    return storage.update("reel_job", job_id, {"status": "queued", "brain": brain, "error": None})
+    return storage.update("reel_job", job_id, {"status": "queued", "brain": brain, "error": None, "step": None})
 
 
 class ReelRunner:
