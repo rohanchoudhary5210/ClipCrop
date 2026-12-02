@@ -32,6 +32,13 @@ class FakeRunner:
     def cancel(self, job_id):
         return job_id in self.cancellable
 
+    def apply_effects(self, job_id):
+        self.enqueued.append(("effects", job_id))
+
+    def check_effects(self, job_id, effects):
+        self.enqueued.append(("check", job_id, len(effects)))
+        return "task-check"
+
     def analyze(self, brand_id, reference, name, overrides):
         self.analyzed.append((brand_id, reference, name))
         return "task-1"
@@ -330,3 +337,127 @@ def test_approval_challenge_lists_mp4_hash(reels):
     item, digest = _rendered_content(storage)
     _, assets = content_fingerprint(storage, item)
     assert assets == [{"path": "assets/reels/brand-fixture/export/review.mp4", "sha256": digest}]
+
+
+# --- effects -------------------------------------------------------------------------------------------------------
+
+SPOT = [{"fx": "spotlight", "start": 0.2, "end": 1.0, "text": "PAISA", "options": {"color": "#ffcc00"}}]
+
+
+def _rendered(storage):
+    from creatoros.reels.render import render_job
+    from tests import fake_effects
+    from tests.test_reels_render import planned_job
+
+    fake_effects.make(storage.root)
+    job, _, _ = planned_job(storage)
+    return render_job(storage, job["id"])
+
+
+def test_reels_view_reports_effects_catalog(reels):
+    storage, browser, *_ = reels
+    _owner(browser)
+    with patch("creatoros.dashboard.reels.brain_status", return_value=READY):
+        assert browser("GET", "reels", params=Q).json()["effects"]["available"] is False
+        _rendered(storage)
+        effects = browser("GET", "reels", params=Q).json()["effects"]
+    assert effects["available"] and "spotlight" in {item["name"] for item in effects["items"]}
+
+
+def test_effects_routes_require_owner_csrf(reels):
+    storage, browser, runner, *_ = reels
+    job = _rendered(storage)
+    for path in ("effects", "effects/apply", "effects/check"):
+        assert _post(browser, f"owner/reels/job/{job['id']}/{path}", {**Q, "effects": SPOT}).status_code in {401, 403}
+    assert runner.enqueued == []
+
+
+def test_save_effects_draft_only(reels):
+    storage, browser, runner, *_ = reels
+    job = _rendered(storage)
+    csrf = _owner(browser)
+    saved = _post(browser, f"owner/reels/job/{job['id']}/effects", {**Q, "effects": SPOT}, csrf)
+    assert saved.status_code == 200 and saved.json()["effects"] == SPOT and saved.json()["status"] == "done"
+    bad = _post(browser, f"owner/reels/job/{job['id']}/effects", {**Q, "effects": [{**SPOT[0], "end": 999}]}, csrf)
+    assert bad.status_code == 400 and "Effect 1" in bad.text and runner.enqueued == []
+
+
+def test_apply_effects_queues_and_returns_202(reels):
+    storage, browser, runner, *_ = reels
+    job = _rendered(storage)
+    csrf = _owner(browser)
+    response = _post(browser, f"owner/reels/job/{job['id']}/effects/apply", {**Q, "effects": SPOT}, csrf)
+    assert response.status_code == 202 and response.json()["status"] == "queued" and response.json()["step"] == "effects"
+    assert runner.enqueued == [("effects", job["id"])]
+    again = _post(browser, f"owner/reels/job/{job['id']}/effects/apply", {**Q, "effects": SPOT}, csrf)
+    assert again.status_code == 409
+
+
+def test_apply_effects_unavailable_409(reels):
+    import shutil
+
+    storage, browser, runner, *_ = reels
+    job = _rendered(storage)
+    shutil.rmtree(storage.root / "effects" / ".venv")
+    csrf = _owner(browser)
+    response = _post(browser, f"owner/reels/job/{job['id']}/effects/apply", {**Q, "effects": SPOT}, csrf)
+    assert response.status_code == 409 and "venv" in response.text and runner.enqueued == []
+
+
+def test_check_effects_returns_task(reels):
+    storage, browser, runner, *_ = reels
+    job = _rendered(storage)
+    csrf = _owner(browser)
+    response = _post(browser, f"owner/reels/job/{job['id']}/effects/check", {**Q, "effects": SPOT}, csrf)
+    assert response.status_code == 202 and response.json() == {"task_id": "task-check"}
+    assert runner.enqueued == [("check", job["id"], 1)]
+
+
+def test_words_route_returns_output_timeline(reels):
+    storage, browser, *_ = reels
+    job = _rendered(storage)
+    _owner(browser)
+    data = browser("GET", f"owner/reels/job/{job['id']}/words", params=Q).json()
+    assert data["duration"] > 0 and data["words"]
+    assert all(0 <= w["start"] < w["end"] <= data["duration"] + 0.01 for w in data["words"])
+    assert data["words"][0]["text"]
+
+
+def test_check_image_serves_png_and_rejects_traversal(reels):
+    storage, browser, *_ = reels
+    job = _rendered(storage)
+    _owner(browser)
+    checks = storage.root / job["job_dir"] / "checks"
+    checks.mkdir()
+    (checks / "check_0.60.png").write_bytes(b"\x89PNG\r\n\x1a\nfake")
+    (storage.root / job["job_dir"] / "secret.png").write_bytes(b"no")
+    ok = browser("GET", f"owner/reels/job/{job['id']}/check/check_0.60.png", params=Q)
+    assert ok.status_code == 200 and ok.headers["content-type"] == "image/png"
+    for name in ("..%2fsecret.png", "..%5Csecret.png", "secret.txt"):
+        assert browser("GET", f"owner/reels/job/{job['id']}/check/{name}", params=Q).status_code in {404, 422}
+
+
+def test_cancel_effects_returns_done_not_failed(reels):
+    storage, browser, runner, *_ = reels
+    job = _rendered(storage)
+    csrf = _owner(browser)
+    _post(browser, f"owner/reels/job/{job['id']}/effects/apply", {**Q, "effects": SPOT}, csrf)
+    runner.cancellable.add(job["id"])
+    cancelled = _post(browser, f"owner/reels/job/{job['id']}/cancel", Q, csrf)
+    assert cancelled.status_code == 200
+    record = cancelled.json()
+    assert record["status"] == "done" and record["step"] is None and record["effects_error"] == "Cancelled by owner"
+    assert record["output_path"] == job["output_path"] and record["error"] is None
+
+
+def test_other_brand_job_effects_404(reels):
+    storage, browser, runner, *_ = reels
+    from creatoros.reels.jobs import open_job
+
+    other_content, other_type = make_content(storage, brand="brand-other"), make_type(storage, brand="brand-other")
+    clip = raw(storage, "o.mp4", brand="brand-other", seconds=1, tone_segments=[(0, 1)])
+    job = open_job(storage, ProductionScope("brand-other"), content_id=other_content["id"], reel_type_id=other_type["id"], clips=[clip])
+    storage.update("reel_job", job["id"], {"status": "done", "output_path": clip})
+    csrf = _owner(browser)
+    assert _post(browser, f"owner/reels/job/{job['id']}/effects/apply", {**Q, "effects": SPOT}, csrf).status_code == 404
+    assert browser("GET", f"owner/reels/job/{job['id']}/words", params=Q).status_code == 404

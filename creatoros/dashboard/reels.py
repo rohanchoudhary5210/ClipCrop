@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import sys
 import threading
 import time
@@ -16,12 +17,15 @@ from creatoros.dashboard.auth import DashboardAuth
 from creatoros.dashboard.routes import Input, RecordId, Revision, ScopeInput, _scope, _visible
 from creatoros.reels.analyze import create_reel_type, update_reel_type
 from creatoros.reels.brains import brain_status
-from creatoros.reels.jobs import open_job
+from creatoros.reels.captions import retimed_words
+from creatoros.reels.effects import effects_status
+from creatoros.reels.jobs import open_job, read_transcripts
 from creatoros.reels.media import reel_folders
 from creatoros.reels.recipe import DEFAULT_RECIPE, merge_recipe
-from creatoros.reels.runner import ReelRunner, request_revision, retry_job
+from creatoros.reels.render import check_effects_list, reel_duration
+from creatoros.reels.runner import ReelRunner, queue_effects, request_revision, retry_job
 from creatoros.reels.settings import reel_settings
-from creatoros.storage import StorageEngine, safe_resolve
+from creatoros.storage import StorageEngine, read_json, safe_resolve
 
 Brain = Literal["local", "claude", "antigravity"]
 MediaPath = Annotated[str, StringConstraints(min_length=1, max_length=400)]
@@ -30,6 +34,7 @@ MEDIA_SUFFIXES = {".mp4", ".mov", ".m4v", ".webm", ".mkv", ".mp3", ".m4a", ".wav
 FOLDERS = ("raw", "style", "music", "library", "export")
 CLOSED = {"published", "analyzed", "archived", "cancelled"}
 DEDUP_SECONDS = 600
+CHECK_NAME = re.compile(r"^[A-Za-z0-9_.-]+\.png$")
 
 
 class TypeInput(ScopeInput):
@@ -60,6 +65,10 @@ class BrainInput(ScopeInput):
 
 class ReviseInput(BrainInput):
     instruction: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
+class EffectsInput(ScopeInput):
+    effects: Annotated[list[dict[str, Any]], Field(max_length=20)]  # validate_effects checks each item
 
 
 class FolderInput(ScopeInput):
@@ -107,7 +116,7 @@ def make_reel_router(storage: StorageEngine, auth: DashboardAuth, runner: ReelRu
             "types": sorted(storage.list("reel_type", brand_id=brand), key=lambda t: t["name"].lower()),
             "jobs": [_job_row(job, query) for job in jobs], "scripts": scripts, "media": _media(storage, brand),
             "brains": brain_status(storage), "default_brain": reel_settings(storage)["default_brain"],
-            "tasks": [] if agent else runner.tasks(),
+            "tasks": [] if agent else runner.tasks(), "effects": effects_status(storage.root),
         }
 
     @router.post("/owner/reels/type", status_code=201)
@@ -159,6 +168,8 @@ def make_reel_router(storage: StorageEngine, auth: DashboardAuth, runner: ReelRu
             cancellable = waiting or (job["status"] == "queued" and runner.cancel(job_id))
             if not cancellable:
                 raise HTTPException(409, "This job is running; wait for it to finish.")
+            if job.get("step") == "effects":  # the previous reel stays; only the effects pass is dropped
+                return storage.update("reel_job", job_id, {"status": "done", "step": None, "effects_error": "Cancelled by owner"})
             return storage.update("reel_job", job_id, {"status": "failed", "error": "Cancelled by owner"})
 
     @router.post("/owner/reels/job/{job_id}/retry")
@@ -184,6 +195,65 @@ def make_reel_router(storage: StorageEngine, auth: DashboardAuth, runner: ReelRu
             job = request_revision(storage, job_id, body.instruction, body.brain)
             runner.enqueue(job_id)
             return JSONResponse(job, 202)
+
+    def finished(job: dict[str, Any]) -> None:
+        if job["status"] != "done" or not job.get("output_path"):
+            raise HTTPException(409, "Only a finished reel can get effects.")
+
+    @router.post("/owner/reels/job/{job_id}/effects")
+    def save_effects(request: Request, job_id: RecordId, body: EffectsInput):
+        with auth.owner_mutation(request):
+            job = _visible(storage, _scope(storage, body), "reel_job", job_id)
+            finished(job)
+            return storage.update("reel_job", job_id, {"effects": check_effects_list(storage, job, body.effects)})
+
+    @router.post("/owner/reels/job/{job_id}/effects/apply", status_code=202)
+    def apply_effects(request: Request, job_id: RecordId, body: EffectsInput):
+        with auth.owner_mutation(request):
+            finished(_visible(storage, _scope(storage, body), "reel_job", job_id))
+            status = effects_status(storage.root)
+            if not status["available"]:
+                raise HTTPException(409, status["detail"])
+            job = queue_effects(storage, job_id, body.effects)
+        runner.apply_effects(job_id)
+        return JSONResponse(job, 202)
+
+    @router.post("/owner/reels/job/{job_id}/effects/check", status_code=202)
+    def check_effects(request: Request, job_id: RecordId, body: EffectsInput):
+        with auth.owner_mutation(request):
+            job = _visible(storage, _scope(storage, body), "reel_job", job_id)
+            if not job.get("output_path"):
+                raise HTTPException(409, "Only a finished reel can get effects.")
+            status = effects_status(storage.root)
+            if not status["available"]:
+                raise HTTPException(409, status["detail"])
+            check_effects_list(storage, job, body.effects)  # fail fast with the same message Apply would give
+        return JSONResponse({"task_id": runner.check_effects(job_id, body.effects)}, 202)
+
+    @router.get("/owner/reels/job/{job_id}/words")
+    def words(request: Request, job_id: RecordId, selectors: Annotated[ScopeInput, Depends()]):
+        owner_read(request)
+        job = _visible(storage, _scope(storage, selectors), "reel_job", job_id)
+        if not job.get("plan_path"):
+            raise HTTPException(404, "This job has no plan yet.")
+        plan = read_json(safe_resolve(storage.root, job["plan_path"]))
+        if plan.get("captions"):
+            items = [{"text": c["text"], "start": c["start"], "end": c["end"]} for c in plan["captions"]]
+        else:
+            items = [{"text": w.text, "start": w.start, "end": w.end} for w in retimed_words(plan, read_transcripts(storage, job))]
+        return {"words": items, "duration": reel_duration(plan)}
+
+    @router.get("/owner/reels/job/{job_id}/check/{name}")
+    def check_image(request: Request, job_id: RecordId, name: str, selectors: Annotated[ScopeInput, Depends()]):
+        owner_read(request)
+        job = _visible(storage, _scope(storage, selectors), "reel_job", job_id)
+        if not CHECK_NAME.fullmatch(name):
+            raise HTTPException(404, "No such check frame.")
+        checks = safe_resolve(storage.root, job["job_dir"]) / "checks"
+        path = (checks / name).resolve()
+        if path.parent != checks.resolve() or not path.is_file():
+            raise HTTPException(404, "No such check frame.")
+        return FileResponse(path, media_type="image/png")
 
     @router.post("/owner/reels/folder")
     def open_folder(request: Request, body: FolderInput):
