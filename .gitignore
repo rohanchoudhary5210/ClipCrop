@@ -42,3 +42,6 @@ Thumbs.db
 
 # Agent scratch
 .superpowers/
+
+# Video effects (PolyForm Shield licence: local use only, never committed)
+/effects/
