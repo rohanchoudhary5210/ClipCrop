@@ -112,6 +112,30 @@ An agent then follows [the reel workflow](../workflows/agency/reel.md). It edits
 
 Speech is transcribed locally, and Hindi is **transliterated, never translated**, into Hinglish as people type it: "क्या हाल है" becomes "kya haal hai". If a word comes out spelled differently from how you'd type it, add it as a case in `tests/test_reels_transcribe.py`.
 
+## Effects
+
+After a reel renders, open **Effects** under it in the Jobs list to add effects from your local effects library: a spotlight that keeps you lit, a colour grade, cards and graphs above your head, and the rest of its catalog.
+
+**Setup (once).** Put the effects library in an `effects/` folder at the workspace root, then install its Python 3.12 environment from the workspace root:
+
+```powershell
+py -3.12 -m venv effects\.venv; effects\.venv\Scripts\python.exe -m pip install -r effects\requirements.txt
+```
+
+Until that's done, the panel is greyed out and says what's missing.
+
+**Using the panel.**
+
+1. Press **+ Add effect** and pick one. Hover the effect to see what it does.
+2. Set its start and end in seconds, or click a word in the word strip to time the selected row from that word.
+3. Fill in any text or options the effect takes. An empty option uses the library's default.
+4. **Preview frames** renders one still from the middle of each effect, with your captions drawn on, so you can check that nothing covers your face. This doesn't change the reel.
+5. **Apply effects** renders the reel again with the effects under the captions. The new file replaces the reel in review, and it clears an earlier approval.
+
+If an effect fails, or you cancel it, the previous reel stays, and the panel shows why. Effects render at 30 fps. A Revise renders without effects; your list is kept, so check the times and apply again.
+
+**Licence.** The effects library has its own licence (PolyForm Shield). ClipCrop only calls its `scripts/fx.py`; the library is never committed, exported with the public source, or copied into workspace backups.
+
 ## Approval
 
 The render is attached to the content item's `asset_paths` and the item moves to `review`. Owner approval covers the exact bytes of attached files, so **re-rendering after approval clears the approval** and the item returns to review.
@@ -120,3 +144,4 @@ The render is attached to the content item's `asset_paths` and the item moves to
 
 - Generated visuals for the split region (HyperFrames), fully automatic reels, the beat editor and cut-on-beat: phase 3. Until then, the generated region shows the image or video you pass with `--region-media`, or a dark fill.
 - App window: phase 4. Voice cloning: separate design.
+- Effects on the split region's generated media, and effects suggested by the brain: later.

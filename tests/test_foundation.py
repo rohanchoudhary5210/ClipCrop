@@ -28,7 +28,7 @@ class CreatorOSFoundationTests(unittest.TestCase):
         def ignore(directory: str, names: list[str]) -> set[str]:
             ignored = set(ignore_runtime(directory, names))
             if Path(directory) == WORKSPACE_ROOT:
-                ignored.update({"data", "assets"})
+                ignored.update({"data", "assets", "effects"})
             return ignored
 
         shutil.copytree(WORKSPACE_ROOT, self.root, ignore=ignore)

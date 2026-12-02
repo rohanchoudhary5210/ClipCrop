@@ -22,7 +22,7 @@ def test_public_source_zip_creates_clean_workspace(tmp_path: Path, monkeypatch) 
         assert {"LICENSE", "SETUP.md", "config.example.json", "site/index.html", "site/privacy.html", "site/terms.html"} <= members
         assert "demo/data/brands/brand-default.json" in members
         assert "docs/TASKS.md" not in members
-        assert not any(name.split("/")[0] in {"config.json", "data", "assets", "logs", "backups"} for name in members)
+        assert not any(name.split("/")[0] in {"config.json", "data", "assets", "logs", "backups", "effects"} for name in members)
         assert not any(name.endswith((".pem", ".key", ".secret.json")) for name in members)
         archive.extractall(checkout)
 

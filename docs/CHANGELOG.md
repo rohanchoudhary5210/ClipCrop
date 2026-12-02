@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added reel **Effects**: after a reel renders, pick effects from the local effects library in the Jobs list, time them by clicking words, preview still frames with captions, and apply. Effects render under the captions. A failed or cancelled effects pass keeps the previous reel. The library stays out of git, public exports and workspace backups. See [Reel Studio](REELS.md#effects).
 - Added Reel Studio phase 2: a **Reel studio** dashboard page with Create reel, Jobs and Reel types panels. A switchable brain plans each edit: Claude (headless, no tools, schema-checked), Local (Ollama on loopback) or an Antigravity handoff. Jobs run in the background one at a time, with progress, Revise, Retry and Cancel, and are recovered after a restart. Reels play in the job list and in Review, streamed with HTTP Range.
 - Fixed workspace path checks that could falsely report a path escape on Windows while another thread held the workspace lock (long-path `\\?\` prefix from `resolve()`).
 - Added Reel Studio phase 1 (`creatoros reel`). Reel types copy a reference reel's style into an editable recipe with full or split-screen layouts. Jobs transcribe your clips locally with Roman-letter (Hinglish) captions and brief any agent to write an edit plan. FFmpeg renders a 1080×1920 reel with cover-crop, zoom punch-ins, highlighted captions and ducked music. The reel is attached to the content item in review, and re-rendering clears an earlier approval. New optional `video` extra and doctor `video` report. See [Reel Studio](REELS.md).
