@@ -11,7 +11,7 @@ import time
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import Field, StringConstraints
 
 from creatoros.dashboard.auth import DashboardAuth
@@ -22,6 +22,7 @@ from creatoros.reels.captions import retimed_words
 from creatoros.reels.effects import effects_status
 from creatoros.reels.handedit import ai_segments, save_hand_plan
 from creatoros.reels.jobs import LENGTH_SLACK, open_job, read_transcripts
+from creatoros.reels.timeline import build_xmeml
 from creatoros.reels.media import reel_folders
 from creatoros.reels.recipe import DEFAULT_RECIPE, merge_recipe
 from creatoros.reels.render import check_effects_list, reel_duration
@@ -303,6 +304,17 @@ def make_reel_router(storage: StorageEngine, auth: DashboardAuth, runner: ReelRu
         if not path.is_file():
             raise HTTPException(404, "The clip is missing from the workspace.")
         return FileResponse(path, media_type=mimetypes.guess_type(path.name)[0] or "application/octet-stream")
+
+    @router.get("/owner/reels/job/{job_id}/timeline.xml")
+    def timeline(request: Request, job_id: RecordId, selectors: Annotated[ScopeInput, Depends()]):
+        owner_read(request)
+        job = _visible(storage, _scope(storage, selectors), "reel_job", job_id)
+        if not job.get("plan_path"):
+            raise HTTPException(404, "This job has no cut to export yet.")
+        plan = read_json(safe_resolve(storage.root, job["plan_path"]))
+        recipe = storage.read("reel_type", job["reel_type_id"])["recipe"]
+        return Response(build_xmeml(storage.root, job, plan, recipe), media_type="application/xml",
+                        headers={"Content-Disposition": f'attachment; filename="{job_id}.xml"'})
 
     @router.post("/owner/reels/folder")
     def open_folder(request: Request, body: FolderInput):

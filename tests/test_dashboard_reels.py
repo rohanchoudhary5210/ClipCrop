@@ -554,3 +554,18 @@ def test_other_brand_cut_404(reels):
     assert _post(browser, f"owner/reels/job/{job['id']}/cut", {**Q, "segments": []}, csrf).status_code == 404
     for path in ("source", "clip/0"):
         assert browser("GET", f"owner/reels/job/{job['id']}/{path}", params=Q).status_code == 404
+
+
+def test_timeline_route_downloads(reels):
+    storage, browser, *_ = reels
+    job = _rendered(storage)
+    _owner(browser)
+    response = browser("GET", f"owner/reels/job/{job['id']}/timeline.xml", params=Q)
+    assert response.status_code == 200 and response.headers["content-type"].startswith("application/xml")
+    assert "attachment" in response.headers["content-disposition"] and "<xmeml" in response.text
+    from creatoros.reels.jobs import open_job
+
+    clip = raw(storage, "o.mp4", brand="brand-other", seconds=1, tone_segments=[(0, 1)])
+    other = open_job(storage, ProductionScope("brand-other"), content_id=make_content(storage, brand="brand-other")["id"],
+                     reel_type_id=make_type(storage, brand="brand-other")["id"], clips=[clip])
+    assert browser("GET", f"owner/reels/job/{other['id']}/timeline.xml", params=Q).status_code == 404
