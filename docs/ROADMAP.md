@@ -66,6 +66,7 @@ External publishing stays disabled through the first stable release. The workflo
 - [x] Phase 1 · Engine: reel types from reference reels, split layouts, local transcription with Roman-letter captions, agent-briefed edit plans, FFmpeg render attached to content in review. See [Reel Studio](REELS.md).
 - [x] Phase 2 · Button: brain switch (Local, Claude, Antigravity handoff), background jobs, dashboard Reel types / Create reel / Jobs screens.
 - [x] Effects: owner-picked effects from the local effects library, applied under the captions after a render ([design](superpowers/specs/2026-12-02-reel-effects-design.md)).
+- [x] Cut editor: transcript and storyboard editing of the cut, rendered without the brain, plus FCP7 XML export ([design](superpowers/specs/2026-12-02-cut-editor-design.md)).
 - [ ] Phase 3 · Generated visuals: HyperFrames storyboard for fully automatic reels and the generated region of split reels, beat editor, brand styling.
 - [ ] Phase 4 · App window.
 - [ ] Later · Voice cloning (separate design).
