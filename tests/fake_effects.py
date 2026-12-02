@@ -48,8 +48,13 @@ rest = [a for i, a in enumerate(args) if a not in ("--plan", "--still", "--width
 src, dst = rest[0], rest[1]
 if "--still" in args:
     times = [float(t) for t in args[args.index("--still") + 1].split(",")]
-    png = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
-                        "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082")
+    import struct, zlib
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    w, h = 108, 192  # a small valid RGB image, like a real check frame but tiny
+    rows = b"".join(b"\x00" + b"\x30\x30\x30" * w for _ in range(h))
+    png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+           + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
     for t in times:
         out = dst if len(times) == 1 else dst.replace(".png", f"_{t:.2f}.png")
         open(out, "wb").write(png)

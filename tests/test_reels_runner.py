@@ -266,3 +266,100 @@ def test_render_refused_before_rendering_marks_job_failed(queued):
 
     failed = run_job(storage, make()["id"], **pipeline(talk, renderer=refuse))
     assert failed["status"] == "failed" and "archived" in failed["error"]
+
+
+# --- effects -------------------------------------------------------------------------------------------------------
+
+SPOT = [{"fx": "spotlight", "start": 0.2, "end": 1.0, "text": "PAISA", "options": {}}]
+
+
+@pytest.fixture
+def rendered(reel_workspace):
+    from creatoros.reels.render import render_job
+    from tests import fake_effects
+    from tests.test_reels_render import planned_job
+
+    fake_effects.make(reel_workspace.root)
+    job, _, _ = planned_job(reel_workspace)
+    return reel_workspace, render_job(reel_workspace, job["id"])
+
+
+def test_queue_effects_requires_done_and_sets_step(rendered):
+    from creatoros.errors import ValidationError
+    from creatoros.reels.runner import queue_effects
+
+    storage, job = rendered
+    queued_job = queue_effects(storage, job["id"], SPOT)
+    assert queued_job["status"] == "queued" and queued_job["step"] == "effects" and queued_job["effects"] == SPOT
+    with pytest.raises(ReelError, match="finished reel"):
+        queue_effects(storage, job["id"], SPOT)
+    storage.update("reel_job", job["id"], {"status": "done", "step": None})
+    with pytest.raises(ValidationError, match="Effect 1"):
+        queue_effects(storage, job["id"], [{**SPOT[0], "end": 999}])
+
+
+def test_apply_effects_runs_and_finishes(rendered):
+    from creatoros.reels.runner import queue_effects
+
+    storage, job = rendered
+    queue_effects(storage, job["id"], SPOT)
+    runner = ReelRunner(storage)
+    try:
+        runner.apply_effects(job["id"])
+        done = _wait(storage, job["id"], {"done"}, timeout=120)
+    finally:
+        runner.shutdown()
+    assert done["effects_applied"] == SPOT and done["step"] is None and done["output_path"] != job["output_path"]
+
+
+def test_recover_effects_step_returns_done_for_any_brain(rendered):
+    from creatoros.reels.runner import EFFECTS_INTERRUPTED
+
+    storage, job = rendered
+    assert EFFECTS_INTERRUPTED == "Interrupted when ClipCrop stopped. Press Apply effects again."
+    for brain, status in (("antigravity", "rendering"), ("claude", "queued")):
+        storage.update("reel_job", job["id"], {"status": status, "step": "effects", "brain": brain})
+        runner = ReelRunner(storage)
+        try:
+            assert runner.recover() == [job["id"]]
+        finally:
+            runner.shutdown()
+        record = storage.read("reel_job", job["id"])
+        assert record["status"] == "done" and record["step"] is None and record["effects_error"] == EFFECTS_INTERRUPTED
+        assert record["output_path"] == job["output_path"]
+
+
+def test_revise_after_effects_renders_plain(rendered):
+    from creatoros.reels.render import render_effects
+    from creatoros.reels.runner import queue_effects
+
+    storage, job = rendered
+    queue_effects(storage, job["id"], SPOT)
+    storage.update("reel_job", job["id"], {"status": "rendering"})
+    with_fx = render_effects(storage, job["id"])
+    request_revision(storage, job["id"], "Shorter hook", "claude")
+    talk = job["clips"][0]["path"]
+    from creatoros.reels.render import render_job
+
+    plain = run_job(storage, job["id"], transcriber=fake_transcriber, renderer=render_job,
+                    planner=lambda s, j, b, feedback="": good_plan(talk))
+    assert plain["status"] == "done" and plain["effects_applied"] is None and plain["effects"] == SPOT
+    assert plain["output_path"] != with_fx["output_path"]
+    assert storage.read("content", job["content_id"])["asset_paths"][-1] == plain["output_path"]
+
+
+def test_check_effects_task_lists_pngs(rendered):
+    storage, job = rendered
+    runner = ReelRunner(storage)
+    try:
+        task_id = runner.check_effects(job["id"], SPOT + [{"fx": "moody", "start": 1.0, "end": 2.0, "options": {}}])
+        deadline = time.monotonic() + 120
+        while runner.task(task_id)["status"] == "running" and time.monotonic() < deadline:
+            time.sleep(0.1)
+        task = runner.task(task_id)
+    finally:
+        runner.shutdown()
+    assert task["status"] == "done", task
+    checks = storage.root / job["job_dir"] / "checks"
+    assert len(task["images"]) == 2 and all((checks / name).is_file() for name in task["images"])
+    assert storage.read("reel_job", job["id"])["status"] == "done"  # checking never changes the job

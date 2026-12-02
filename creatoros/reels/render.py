@@ -262,3 +262,55 @@ def render_effects(storage: StorageEngine, job_id: str, *, fx=run_fx) -> dict[st
         return failed
     finally:
         fx_out.unlink(missing_ok=True)
+
+
+def _catalog(storage: StorageEngine) -> dict[str, dict[str, Any]]:
+    status = effects_status(storage.root)
+    if not status["available"]:
+        raise ReelError(status["detail"])
+    return {item["name"]: item for item in status["items"]}
+
+
+def check_effects_list(storage: StorageEngine, job: dict[str, Any], effects: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Validate an owner's effect list against the installed library and this job's reel length."""
+    plan = read_json(safe_resolve(storage.root, job["plan_path"]))
+    return validate_effects(_catalog(storage), effects, reel_duration(plan))
+
+
+def check_frames(storage: StorageEngine, job_id: str, effects: list[dict[str, Any]], *, fx=run_fx) -> list[str]:
+    """Still frames at the middle of each effect, with the captions drawn on as the final reel will have them.
+
+    Returns file names inside the job's checks/ folder; the previous set is replaced.
+    """
+    job = storage.read("reel_job", job_id)
+    effects = check_effects_list(storage, job, effects)
+    if not effects:
+        raise ReelError("Add at least one effect to preview.")
+    recipe = storage.read("reel_type", job["reel_type_id"])["recipe"]
+    plan = read_json(safe_resolve(storage.root, job["plan_path"]))
+    job_dir = safe_resolve(storage.root, job["job_dir"])
+    checks = job_dir / "checks"
+    checks.mkdir(exist_ok=True)
+    for old in checks.glob("*.png"):
+        old.unlink()
+    base = ensure_base(storage, job)
+    plan_path = checks / "check_plan.json"
+    write_fx_plan(plan_path, effects, reel_folders(storage, job["brand_id"])["library"])
+    times = sorted({round((e["start"] + e["end"]) / 2, 2) for e in effects})
+    stills = fx(storage.root, plan_path, base, checks / "raw.png", width=recipe["width"], still=times)
+    ass_path = _write_captions(storage, job, plan, recipe, job_dir)
+    names = []
+    for index, still in enumerate(stills):
+        moment = float(still.stem.rsplit("_", 1)[1]) if len(stills) > 1 else times[0]
+        name = f"check_{moment:.2f}.png"
+        # Play the still as a short clip so the captions filter sees the right timestamp, then keep that frame.
+        run_tool([
+            require_tool("ffmpeg"), "-hide_banner", "-loglevel", "error", "-y", "-loop", "1",
+            "-framerate", str(recipe["fps"]), "-t", f"{moment + 0.2:.3f}", "-i", str(still),
+            "-vf", f"subtitles=filename={ass_path.name},select='gte(t\\,{moment:.3f})'",
+            "-frames:v", "1", "-update", "1", str(checks / name),
+        ], timeout=60, cwd=job_dir)
+        still.unlink(missing_ok=True)
+        names.append(name)
+    plan_path.unlink(missing_ok=True)
+    return names
