@@ -153,7 +153,7 @@ def finish_job(
         return storage.update("reel_job", job["id"], {
             "status": "done", "output_path": output_rel, "error": None,
             "content_revision_rendered": content.get("content_revision", 1),
-            "effects_applied": effects_applied, "effects_error": None, "step": None,
+            "effects_applied": effects_applied, "effects_error": None, "edit_error": None, "step": None,
         })
 
 

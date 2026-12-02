@@ -131,3 +131,9 @@ def test_retry_keeps_cut_step(rendered):
     storage, job = rendered
     storage.update("reel_job", job["id"], {"status": "failed", "step": "cut"})
     assert retry_job(storage, job["id"], "claude")["step"] == "cut"
+
+
+def test_successful_render_clears_old_edit_error(rendered):
+    storage, job = rendered
+    storage.update("reel_job", job["id"], {"edit_error": "The new cut was not rendered: disk full"})
+    assert render_job(storage, job["id"])["edit_error"] is None

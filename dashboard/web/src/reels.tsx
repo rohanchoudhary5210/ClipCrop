@@ -364,7 +364,13 @@ function CutEditor({job, post, query}: {job: ReelJob; post: Post; query: string}
     const picked = window.getSelection();
     if (!picked || picked.isCollapsed || !picked.rangeCount || !transcript.current) return null;
     const range = picked.getRangeAt(0);
-    const spans = [...transcript.current.querySelectorAll<HTMLElement>("span[data-word]")].filter((s) => range.intersectsNode(s));
+    // A drag that stops at the very start of the next word, or starts at the very end of one, does not pick that word.
+    const touchesOnly = (s: HTMLElement) =>
+      ((range.endContainer === s || range.endContainer === s.firstChild) && range.endOffset === 0) ||
+      ((range.startContainer === s || range.startContainer === s.firstChild) &&
+        range.startOffset >= (range.startContainer === s ? s.childNodes.length : s.textContent?.length ?? 0));
+    const spans = [...transcript.current.querySelectorAll<HTMLElement>("span[data-word]")]
+      .filter((s) => range.intersectsNode(s) && !touchesOnly(s));
     if (!spans.length) return null;
     if (spans.some((s) => s.dataset.clip !== spans[0].dataset.clip)) {
       setNote("Select words from one clip at a time.");
@@ -446,7 +452,8 @@ function CutEditor({job, post, query}: {job: ReelJob; post: Post; query: string}
           <button type="button" className="secondary" onMouseDown={(e) => e.preventDefault()} onClick={() => act(false)}>Keep</button>
           <span className="muted">Select words, then Cut (Delete) or Keep (Enter).</span>
         </div>
-        <div className="cut-transcript" ref={transcript}>
+        {/* Selecting text does not move focus; focusing here lets Delete, Enter and Ctrl+Z reach the panel. */}
+        <div className="cut-transcript" ref={transcript} tabIndex={-1} onMouseUp={() => transcript.current?.focus({preventScroll: true})}>
           {source.clips.filter((clip) => clip.words.length).map((clip) => {
             const kept = keptMask(clip, segments);
             return <section key={clip.index}>
