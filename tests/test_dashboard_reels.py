@@ -461,3 +461,111 @@ def test_other_brand_job_effects_404(reels):
     csrf = _owner(browser)
     assert _post(browser, f"owner/reels/job/{job['id']}/effects/apply", {**Q, "effects": SPOT}, csrf).status_code == 404
     assert browser("GET", f"owner/reels/job/{job['id']}/words", params=Q).status_code == 404
+
+
+# --- cut editor ----------------------------------------------------------------------------------------------------
+
+def _segments(storage, job):
+    return json.loads((storage.root / job["plan_path"]).read_text(encoding="utf-8"))["segments"]
+
+
+def _trim(storage, job):
+    segments = _segments(storage, job)
+    return [{**segments[0], "out": round(segments[0]["out"] - 0.3, 3)}, *segments[1:]]
+
+
+def test_cut_routes_require_owner_csrf(reels):
+    storage, browser, runner, *_ = reels
+    job = _rendered(storage)
+    assert _post(browser, f"owner/reels/job/{job['id']}/cut", {**Q, "segments": _trim(storage, job)}).status_code in {401, 403}
+    assert browser("GET", f"owner/reels/job/{job['id']}/source", params=Q).status_code in {401, 403}
+    assert runner.enqueued == []
+
+
+def test_source_lists_words_and_ai_segments(reels):
+    storage, browser, *_ = reels
+    job = _rendered(storage)
+    _owner(browser)
+    data = browser("GET", f"owner/reels/job/{job['id']}/source", params=Q).json()
+    clip = data["clips"][0]
+    assert clip["index"] == 0 and clip["path"] == job["clips"][0]["path"] and clip["name"] == "talk.mp4"
+    assert clip["has_audio"] is True and clip["duration"] > 0 and clip["words"][0]["text"]
+    assert data["segments"] == _segments(storage, job) == data["ai_segments"] and data["limit"] == 65
+
+
+def test_save_cut_queues_and_double_save_409(reels):
+    storage, browser, runner, *_ = reels
+    job = _rendered(storage)
+    csrf = _owner(browser)
+    body = {**Q, "segments": _trim(storage, job)}
+    first = _post(browser, f"owner/reels/job/{job['id']}/cut", body, csrf)
+    assert first.status_code == 202 and first.json()["step"] == "cut" and runner.enqueued == [job["id"]]
+    assert _post(browser, f"owner/reels/job/{job['id']}/cut", body, csrf).status_code == 409
+    assert runner.enqueued == [job["id"]]
+
+
+def test_save_cut_empty_400(reels):
+    storage, browser, runner, *_ = reels
+    job = _rendered(storage)
+    csrf = _owner(browser)
+    response = _post(browser, f"owner/reels/job/{job['id']}/cut", {**Q, "segments": []}, csrf)
+    assert response.status_code == 400 and runner.enqueued == []
+    assert storage.read("reel_job", job["id"])["status"] == "done"
+
+
+def test_clip_stream_and_bad_index(reels):
+    storage, browser, *_ = reels
+    job = _rendered(storage)
+    _owner(browser)
+    ok = browser("GET", f"owner/reels/job/{job['id']}/clip/0", params=Q, headers={"Range": "bytes=0-99"})
+    assert ok.status_code in {200, 206} and ok.headers["content-type"].startswith("video/")
+    assert browser("GET", f"owner/reels/job/{job['id']}/clip/5", params=Q).status_code == 404
+
+
+def test_cancel_cut_returns_done(reels):
+    storage, browser, runner, *_ = reels
+    job = _rendered(storage)
+    csrf = _owner(browser)
+    _post(browser, f"owner/reels/job/{job['id']}/cut", {**Q, "segments": _trim(storage, job)}, csrf)
+    runner.cancellable.add(job["id"])
+    record = _post(browser, f"owner/reels/job/{job['id']}/cancel", Q, csrf).json()
+    assert record["status"] == "done" and record["step"] is None and record["edit_error"] == "Cancelled by owner"
+    assert record["output_path"] == job["output_path"]
+
+
+def test_rendering_cut_keeps_video_url(reels):
+    storage, browser, *_ = reels
+    job = _rendered(storage)
+    _owner(browser)
+    storage.update("reel_job", job["id"], {"status": "rendering", "step": "cut"})
+    with patch("creatoros.dashboard.reels.brain_status", return_value=READY):
+        row = next(j for j in browser("GET", "reels", params=Q).json()["jobs"] if j["id"] == job["id"])
+    assert row["video_url"]
+
+
+def test_other_brand_cut_404(reels):
+    storage, browser, runner, *_ = reels
+    from creatoros.reels.jobs import open_job
+
+    other_content, other_type = make_content(storage, brand="brand-other"), make_type(storage, brand="brand-other")
+    clip = raw(storage, "o.mp4", brand="brand-other", seconds=1, tone_segments=[(0, 1)])
+    job = open_job(storage, ProductionScope("brand-other"), content_id=other_content["id"], reel_type_id=other_type["id"], clips=[clip])
+    csrf = _owner(browser)
+    assert _post(browser, f"owner/reels/job/{job['id']}/cut", {**Q, "segments": []}, csrf).status_code == 404
+    for path in ("source", "clip/0"):
+        assert browser("GET", f"owner/reels/job/{job['id']}/{path}", params=Q).status_code == 404
+
+
+def test_timeline_route_downloads(reels):
+    storage, browser, *_ = reels
+    job = _rendered(storage)
+    _owner(browser)
+    response = browser("GET", f"owner/reels/job/{job['id']}/timeline.xml", params=Q)
+    assert response.status_code == 200 and response.headers["content-type"].startswith("application/xml")
+    assert "attachment" in response.headers["content-disposition"] and "<xmeml" in response.text
+    from creatoros.reels.jobs import open_job
+
+    clip = raw(storage, "o.mp4", brand="brand-other", seconds=1, tone_segments=[(0, 1)])
+    other = open_job(storage, ProductionScope("brand-other"), content_id=make_content(storage, brand="brand-other")["id"],
+                     reel_type_id=make_type(storage, brand="brand-other")["id"], clips=[clip])
+    assert browser("GET", f"owner/reels/job/{other['id']}/timeline.xml", params=Q).status_code == 404

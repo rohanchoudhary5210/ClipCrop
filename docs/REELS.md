@@ -112,6 +112,17 @@ The content item must be a `short_video_script` of the same brand. The job trans
 
 An agent then follows [the reel workflow](../workflows/agency/reel.md). It edits the plan to pick the best takes, submits it, and renders. Plans are checked against `schemas/edit_plan.schema.json` and against the job's real clips and durations. A rejected plan names the segment at fault.
 
+## Editing the cut
+
+When the brain picks the wrong take or cuts in the wrong place, fix it yourself. Open **Edit cut** under a finished or failed reel in the Jobs list.
+
+- **Transcript.** Your speech is listed sentence by sentence. Struck-through words are cut. Untick a sentence to cut it, or tick it to bring it back. To cut or keep only part of a sentence, select those words with the mouse and press **Cut** (or Delete) or **Keep** (or Enter). Kept words get a small pad so no syllable is clipped, and a long pause splits them into separate pieces.
+- **Storyboard.** Each piece of the reel is a tile in play order. ▶ plays that piece, and the − and + buttons move its start or end by 0.1 s. B-roll pieces (clips without sound) can be removed here.
+- **Undo.** ↶ and ↷, or Ctrl+Z and Ctrl+Y. Your changes are saved in the browser as you go, so a reload keeps them until the reel changes.
+- **Save & render** checks the cut like any plan and renders it straight away, without asking the brain. The previous reel stays playable until the new one is ready, and if the render fails, it stays. A later **Revise** builds on your hand edit.
+- **Reset to AI cut** brings back the brain's last plan (you can undo it).
+- **Download timeline** saves an FCP7 XML file that Premiere Pro, DaVinci Resolve and Final Cut Pro (through its XML import) open, so you can finish the edit there. It holds the pieces on one video and one audio track; music, the split region, captions and effects are left out. Phone footage with a variable frame rate can land up to one frame off.
+
 ## Captions
 
 Speech is transcribed locally, and Hindi is **transliterated, never translated**, into Hinglish as people type it: "क्या हाल है" becomes "kya haal hai". If a word comes out spelled differently from how you'd type it, add it as a case in `tests/test_reels_transcribe.py`.

@@ -252,9 +252,17 @@
     "step": {
       "enum": [
         "effects",
+        "cut",
         null
       ],
-      "description": "'effects' while an effects render is queued or running."
+      "description": "'effects' or 'cut' (a hand-edited plan) while that render is queued or running."
+    },
+    "edit_error": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Why the last hand-edited cut was not rendered; the previous reel stays."
     }
   }
 }

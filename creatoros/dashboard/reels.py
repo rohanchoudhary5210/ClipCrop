@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import mimetypes
 import os
 import re
 import sys
@@ -10,7 +11,7 @@ import time
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import Field, StringConstraints
 
 from creatoros.dashboard.auth import DashboardAuth
@@ -19,7 +20,9 @@ from creatoros.reels.analyze import create_reel_type, update_reel_type
 from creatoros.reels.brains import brain_status
 from creatoros.reels.captions import retimed_words
 from creatoros.reels.effects import effects_status
-from creatoros.reels.jobs import open_job, read_transcripts
+from creatoros.reels.handedit import ai_segments, save_hand_plan
+from creatoros.reels.jobs import LENGTH_SLACK, open_job, read_transcripts
+from creatoros.reels.timeline import build_xmeml
 from creatoros.reels.media import reel_folders
 from creatoros.reels.recipe import DEFAULT_RECIPE, merge_recipe
 from creatoros.reels.render import check_effects_list, reel_duration
@@ -71,6 +74,10 @@ class EffectsInput(ScopeInput):
     effects: Annotated[list[dict[str, Any]], Field(max_length=20)]  # validate_effects checks each item
 
 
+class CutInput(ScopeInput):
+    segments: Annotated[list[dict[str, Any]], Field(max_length=200)]  # check_plan validates each segment
+
+
 class FolderInput(ScopeInput):
     kind: Literal["raw", "style", "music", "library", "export"]
 
@@ -88,7 +95,9 @@ def _media(storage: StorageEngine, brand_id: str) -> dict[str, list[str]]:
 
 def _job_row(job: dict[str, Any], query: str) -> dict[str, Any]:
     url = f"/api/owner/reels/job/{job['id']}/video?{query}&r={job['revision']}" if job.get("output_path") else None
-    return {**job, "video_url": url if job["status"] == "done" else None}
+    # The previous reel stays visible while a hand cut or effects render replaces it.
+    showing = job["status"] == "done" or job.get("step") in {"cut", "effects"}
+    return {**job, "video_url": url if showing else None}
 
 
 def make_reel_router(storage: StorageEngine, auth: DashboardAuth, runner: ReelRunner) -> APIRouter:
@@ -170,6 +179,8 @@ def make_reel_router(storage: StorageEngine, auth: DashboardAuth, runner: ReelRu
                 raise HTTPException(409, "This job is running; wait for it to finish.")
             if job.get("step") == "effects":  # the previous reel stays; only the effects pass is dropped
                 return storage.update("reel_job", job_id, {"status": "done", "step": None, "effects_error": "Cancelled by owner"})
+            if job.get("step") == "cut" and job.get("output_path"):
+                return storage.update("reel_job", job_id, {"status": "done", "step": None, "edit_error": "Cancelled by owner"})
             return storage.update("reel_job", job_id, {"status": "failed", "error": "Cancelled by owner"})
 
     @router.post("/owner/reels/job/{job_id}/retry")
@@ -254,6 +265,56 @@ def make_reel_router(storage: StorageEngine, auth: DashboardAuth, runner: ReelRu
         if path.parent != checks.resolve() or not path.is_file():
             raise HTTPException(404, "No such check frame.")
         return FileResponse(path, media_type="image/png")
+
+    @router.get("/owner/reels/job/{job_id}/source")
+    def source(request: Request, job_id: RecordId, selectors: Annotated[ScopeInput, Depends()]):
+        owner_read(request)
+        job = _visible(storage, _scope(storage, selectors), "reel_job", job_id)
+        if not job.get("plan_path") or not safe_resolve(storage.root, f"{job['job_dir']}/transcripts.json").is_file():
+            raise HTTPException(404, "This job has no plan to edit yet.")
+        transcripts = read_transcripts(storage, job)
+        clips = [{
+            "index": index, "path": clip["path"], "name": clip["path"].rsplit("/", 1)[-1], "duration": clip["duration"],
+            "has_audio": clip["has_audio"],
+            "words": [{"text": w.text, "start": w.start, "end": w.end} for w in transcripts.get(clip["path"], {}).get("words", [])],
+        } for index, clip in enumerate(job["clips"])]
+        recipe = storage.read("reel_type", job["reel_type_id"])["recipe"]
+        return {
+            "clips": clips, "segments": read_json(safe_resolve(storage.root, job["plan_path"]))["segments"],
+            "ai_segments": ai_segments(storage, job), "limit": recipe["target_seconds"]["max"] + LENGTH_SLACK,
+        }
+
+    @router.post("/owner/reels/job/{job_id}/cut", status_code=202)
+    def save_cut(request: Request, job_id: RecordId, body: CutInput):
+        with auth.owner_mutation(request):
+            job = _visible(storage, _scope(storage, body), "reel_job", job_id)
+            if job["status"] not in {"done", "failed"}:
+                raise HTTPException(409, "Wait for this job to finish before editing its cut.")
+            job = save_hand_plan(storage, job_id, body.segments)
+        runner.enqueue(job_id)
+        return JSONResponse(job, 202)
+
+    @router.get("/owner/reels/job/{job_id}/clip/{index}")
+    def clip_stream(request: Request, job_id: RecordId, index: int, selectors: Annotated[ScopeInput, Depends()]):
+        owner_read(request)
+        job = _visible(storage, _scope(storage, selectors), "reel_job", job_id)
+        if not 0 <= index < len(job["clips"]):
+            raise HTTPException(404, "No such clip in this job.")
+        path = safe_resolve(storage.root, job["clips"][index]["path"])
+        if not path.is_file():
+            raise HTTPException(404, "The clip is missing from the workspace.")
+        return FileResponse(path, media_type=mimetypes.guess_type(path.name)[0] or "application/octet-stream")
+
+    @router.get("/owner/reels/job/{job_id}/timeline.xml")
+    def timeline(request: Request, job_id: RecordId, selectors: Annotated[ScopeInput, Depends()]):
+        owner_read(request)
+        job = _visible(storage, _scope(storage, selectors), "reel_job", job_id)
+        if not job.get("plan_path"):
+            raise HTTPException(404, "This job has no cut to export yet.")
+        plan = read_json(safe_resolve(storage.root, job["plan_path"]))
+        recipe = storage.read("reel_type", job["reel_type_id"])["recipe"]
+        return Response(build_xmeml(storage.root, job, plan, recipe), media_type="application/xml",
+                        headers={"Content-Disposition": f'attachment; filename="{job_id}.xml"'})
 
     @router.post("/owner/reels/folder")
     def open_folder(request: Request, body: FolderInput):

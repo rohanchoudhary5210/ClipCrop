@@ -15,6 +15,7 @@ from creatoros.reels.analyze import analyze_reference, create_reel_type
 from creatoros.reels.brains import BrainUnavailable, handoff_antigravity, make_plan
 from creatoros.reels.jobs import add_revision, prepare_job, submit_plan
 from creatoros.reels.recipe import merge_recipe
+from creatoros.reels.handedit import CUT_INTERRUPTED, render_cut
 from creatoros.reels.render import check_effects_list, check_frames, render_effects, render_job
 from creatoros.reels.settings import ALL_BRAINS
 from creatoros.storage import StorageEngine, atomic_write_json, safe_resolve
@@ -83,6 +84,7 @@ def _prepared(storage: StorageEngine, job: dict[str, Any]) -> bool:
 def run_job(
     storage: StorageEngine, job_id: str, *, transcriber: Callable | None = None, planner: Callable = make_plan,
     handoff: Callable = handoff_antigravity, renderer: Callable = render_job, effects_renderer: Callable = render_effects,
+    cut_renderer: Callable = render_cut,
 ) -> dict[str, Any]:
     """Advance a queued job as far as its brain allows. Job errors end in 'failed'; this returns the record."""
     try:
@@ -92,6 +94,9 @@ def run_job(
         if job.get("step") == "effects":  # effects never re-plan; their failures keep the job 'done'
             storage.update("reel_job", job_id, {"status": "rendering"})
             return effects_renderer(storage, job_id)
+        if job.get("step") == "cut":  # a hand-edited plan renders as it is; the brain is never asked
+            storage.update("reel_job", job_id, {"status": "rendering"})
+            return cut_renderer(storage, job_id)
         if not _prepared(storage, job):
             try:
                 job = prepare_job(storage, job_id, transcriber=transcriber or transcription.transcribe)
@@ -134,7 +139,9 @@ def retry_job(storage: StorageEngine, job_id: str, brain: str) -> dict[str, Any]
     job = storage.read("reel_job", job_id)
     if job["status"] != "failed":
         raise ReelError(f"Only failed jobs can be retried (this one is {job['status']}).")
-    return storage.update("reel_job", job_id, {"status": "queued", "brain": brain, "error": None, "step": None})
+    # A failed hand-cut render retries the render; any other step (a stale 'effects') is dropped.
+    step = "cut" if job.get("step") == "cut" else None
+    return storage.update("reel_job", job_id, {"status": "queued", "brain": brain, "error": None, "step": step})
 
 
 class ReelRunner:
@@ -220,15 +227,21 @@ class ReelRunner:
         effects = [job["id"] for job in jobs if job.get("step") == "effects"]
         for job_id in effects:
             self.storage.update("reel_job", job_id, {"status": "done", "step": None, "effects_error": EFFECTS_INTERRUPTED})
+        cuts = [job for job in jobs if job.get("step") == "cut" and job["status"] in {"queued", "rendering"}]
+        for job in cuts:
+            if job.get("output_path"):
+                self.storage.update("reel_job", job["id"], {"status": "done", "step": None, "edit_error": CUT_INTERRUPTED})
+            else:
+                self.storage.update("reel_job", job["id"], {"status": "failed", "error": CUT_INTERRUPTED})
         stuck = [
             job["id"] for job in jobs
-            if job.get("step") != "effects" and (
+            if job.get("step") not in {"effects", "cut"} and (
                 job["status"] in _INTERRUPTIBLE
                 or (job["status"] in _RUNNER_DRIVEN and job.get("brain") in _PLANNING_BRAINS))
         ]
         for job_id in stuck:
             _fail(self.storage, job_id, INTERRUPTED)
-        return effects + stuck
+        return effects + [job["id"] for job in cuts] + stuck
 
     def shutdown(self, *, wait: bool = True) -> None:
         self._pool.shutdown(wait=wait, cancel_futures=not wait)

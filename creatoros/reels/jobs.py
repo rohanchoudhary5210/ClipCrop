@@ -248,6 +248,7 @@ def submit_plan(storage: StorageEngine, job_id: str, plan_path: str) -> dict[str
     plan.setdefault("captions", None)
     target = safe_resolve(storage.root, f"{job['job_dir']}/edit_plan.json")
     atomic_write_json(target, plan)
+    target.with_name("ai_plan.json").unlink(missing_ok=True)  # this plan is now the AI cut a hand edit resets to
     return storage.update("reel_job", job_id, {
         "status": "planned", "plan_path": target.relative_to(storage.root).as_posix(), "error": None,
     })

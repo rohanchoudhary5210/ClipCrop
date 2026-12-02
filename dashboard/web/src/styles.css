@@ -416,3 +416,15 @@ input[type="color"] { min-height: 2.4rem; padding: .2rem; }
 .row-buttons { display: flex; gap: .1rem; margin-left: auto; }
 .check-frames { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .55rem; }
 .check-frames img { width: 9rem; aspect-ratio: 9 / 16; object-fit: cover; border-radius: .45rem; background: #000; }
+
+.cut-head { display: flex; align-items: center; gap: .4rem; margin-bottom: .55rem; }
+.cut-strip { display: flex; gap: .5rem; overflow-x: auto; padding: 0 0 .4rem; margin: 0; list-style: none; }
+.cut-tile { display: grid; gap: .2rem; flex: 0 0 7.5rem; font-size: .8rem; color: var(--muted); }
+.cut-tile video { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: .45rem; background: #000; }
+.cut-tile .row-buttons { display: flex; align-items: center; gap: .1rem; }
+.cut-player { display: block; width: 100%; max-width: 16rem; max-height: 22rem; margin: .55rem 0; border-radius: .55rem; background: #000; }
+.cut-transcript:focus { outline: none; }
+.cut-transcript { max-height: 26rem; overflow-y: auto; margin: .55rem 0; }
+.cut-transcript h4 { margin: .6rem 0 .3rem; font-size: .9rem; color: var(--muted-strong); }
+.cut-line { display: flex; gap: .45rem; align-items: baseline; margin: .2rem 0; line-height: 1.55; }
+.cut-line .cut { text-decoration: line-through; color: var(--muted); opacity: .6; }
