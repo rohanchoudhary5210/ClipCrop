@@ -17,7 +17,7 @@ class CaptionLine(NamedTuple):
     words: list[Word]
 
 
-def _retimed_words(plan: dict[str, Any], transcripts: dict[str, Any]) -> list[Word]:
+def retimed_words(plan: dict[str, Any], transcripts: dict[str, Any]) -> list[Word]:
     words, offset = [], 0.0
     for segment in plan["segments"]:
         start, end = segment["in"], segment["out"]
@@ -35,7 +35,7 @@ def captions_from_plan(plan: dict[str, Any], transcripts: dict[str, Any], *, max
         return [CaptionLine(c["text"], c["start"], c["end"], []) for c in plan["captions"]]
     lines: list[CaptionLine] = []
     group: list[Word] = []
-    for word in _retimed_words(plan, transcripts):
+    for word in retimed_words(plan, transcripts):
         if group and (len(group) >= max_words or word.start - group[-1].end >= GAP_BREAK_SECONDS):
             lines.append(CaptionLine(" ".join(w.text for w in group), group[0].start, group[-1].end, group))
             group = []
@@ -99,3 +99,4 @@ def build_ass(lines: list[CaptionLine], recipe: dict[str, Any]) -> str:
         else:
             events.append(f"Dialogue: 0,{_time(line.start)},{_time(line.end)},Default,,0,0,0,,{pos}{_text(line.text, style['uppercase'])}")
     return "\n".join(header + events) + "\n"
+

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 from pathlib import Path
 from typing import Any
@@ -10,6 +12,7 @@ from creatoros.errors import CreatorOSError
 from creatoros.lifecycle import transition_content, update_content
 from creatoros.reels import ReelError
 from creatoros.reels.captions import build_ass, captions_from_plan
+from creatoros.reels.effects import effects_status, run_fx, validate_effects, write_fx_plan
 from creatoros.reels.jobs import check_plan, read_transcripts
 from creatoros.reels.media import reel_folders
 from creatoros.reels.recipe import regions
@@ -112,8 +115,14 @@ def build_ffmpeg_args(
     return args
 
 
-def finish_job(storage: StorageEngine, job: dict[str, Any], output_rel: str) -> dict[str, Any]:
-    """Attach the rendered reel (replacing an earlier render) and move the content to review."""
+def finish_job(
+    storage: StorageEngine, job: dict[str, Any], output_rel: str, *, effects_applied: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Attach the rendered reel (replacing an earlier render) and move the content to review.
+
+    effects_applied records the effects baked into this file. A plain render passes None, which is how a new edit plan
+    drops effects timed for the old one (the owner's list stays saved in 'effects').
+    """
     prefix = f"assets/reels/{job['brand_id']}/export/{job['content_id']}-r"
     with storage.transaction("reel_render"):
         content = storage.read("content", job["content_id"])
@@ -124,6 +133,7 @@ def finish_job(storage: StorageEngine, job: dict[str, Any], output_rel: str) -> 
         return storage.update("reel_job", job["id"], {
             "status": "done", "output_path": output_rel, "error": None,
             "content_revision_rendered": content.get("content_revision", 1),
+            "effects_applied": effects_applied, "effects_error": None, "step": None,
         })
 
 
@@ -139,13 +149,8 @@ def render_job(storage: StorageEngine, job_id: str) -> dict[str, Any]:
     plan = read_json(safe_resolve(storage.root, job["plan_path"]))
     check_plan(storage, job, plan)  # the file may have changed since it was accepted
     job_dir = safe_resolve(storage.root, job["job_dir"])
-    ass_path = job_dir / "captions.ass"
-    lines = captions_from_plan(plan, read_transcripts(storage, job), max_words=recipe["captions"]["max_words"])
-    ass_path.write_text(build_ass(lines, recipe), encoding="utf-8")
-
-    export = reel_folders(storage, job["brand_id"])["export"]
-    name = f"{content['id']}-r{content.get('content_revision', 1) + 1}"
-    final, temp = export / f"{name}.mp4", export / f"{name}.tmp.mp4"
+    ass_path = _write_captions(storage, job, plan, recipe, job_dir)
+    final, temp = _export_paths(storage, job, content)
     storage.update("reel_job", job_id, {"status": "rendering", "error": None})
     final_rel = final.relative_to(storage.root).as_posix()
     try:
@@ -164,3 +169,96 @@ def render_job(storage: StorageEngine, job_id: str) -> dict[str, Any]:
         if isinstance(exc, (CreatorOSError, OSError)):
             raise ReelError(str(exc)) from exc
         raise
+
+
+# --- effects: caption-less base -> effects library -> captions burned on top ----------------------------------------
+
+def _write_captions(storage, job, plan, recipe, job_dir: Path) -> Path:
+    ass_path = job_dir / "captions.ass"
+    lines = captions_from_plan(plan, read_transcripts(storage, job), max_words=recipe["captions"]["max_words"])
+    ass_path.write_text(build_ass(lines, recipe), encoding="utf-8")
+    return ass_path
+
+
+def _export_paths(storage, job, content) -> tuple[Path, Path]:
+    export = reel_folders(storage, job["brand_id"])["export"]
+    name = f"{content['id']}-r{content.get('content_revision', 1) + 1}"
+    return export / f"{name}.mp4", export / f"{name}.tmp.mp4"
+
+
+def reel_duration(plan: dict[str, Any]) -> float:
+    return sum(segment["out"] - segment["in"] for segment in plan["segments"])
+
+
+def ensure_base(storage: StorageEngine, job: dict[str, Any]) -> Path:
+    """The reel without captions, rendered once per plan, recipe and media; reused while they are unchanged."""
+    recipe = storage.read("reel_type", job["reel_type_id"])["recipe"]
+    plan_bytes = safe_resolve(storage.root, job["plan_path"]).read_bytes()
+    plan = json.loads(plan_bytes)
+    check_plan(storage, job, plan)
+    key = hashlib.sha256(plan_bytes + json.dumps(
+        [recipe, job.get("music_path"), job.get("region_media_path")], sort_keys=True).encode()).hexdigest()
+    job_dir = safe_resolve(storage.root, job["job_dir"])
+    base, stamp = job_dir / "base.mp4", job_dir / "base.json"
+    if base.is_file() and stamp.is_file() and read_json(stamp).get("key") == key:
+        return base
+    temp = job_dir / "base.tmp.mp4"
+    try:
+        run_tool(build_ffmpeg_args(storage.root, job, plan, recipe, None, temp), timeout=1800, cwd=job_dir)
+        os.replace(temp, base)
+    finally:
+        temp.unlink(missing_ok=True)
+    stamp.write_text(json.dumps({"key": key}), encoding="utf-8")
+    return base
+
+
+def _burn_captions_args(src: Path, ass_path: Path, out: Path) -> list[str]:
+    return [
+        require_tool("ffmpeg"), "-hide_banner", "-loglevel", "error", "-y", "-i", str(src),
+        "-vf", f"subtitles=filename={ass_path.name}", "-c:v", "libx264", "-preset", "medium", "-crf", "20",
+        "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", str(out),
+    ]
+
+
+def render_effects(storage: StorageEngine, job_id: str, *, fx=run_fx) -> dict[str, Any]:
+    """Apply the job's saved effects under its captions and attach the result. A failure keeps the previous reel."""
+    job = storage.read("reel_job", job_id)
+    effects = job.get("effects") or []
+    if not effects:
+        return render_job(storage, job_id)  # an empty list restores the plain reel
+    job_dir = safe_resolve(storage.root, job["job_dir"])
+    fx_out = job_dir / "fx.mp4"
+    final = temp = None
+    try:
+        content = storage.read("content", job["content_id"])
+        if content.get("deleted") or content["status"] in CLOSED_CONTENT:
+            raise ReelError(f"Content '{content['id']}' is {content['status']}; a new render cannot be attached.")
+        status = effects_status(storage.root)
+        if not status["available"]:
+            raise ReelError(status["detail"])
+        recipe = storage.read("reel_type", job["reel_type_id"])["recipe"]
+        plan = read_json(safe_resolve(storage.root, job["plan_path"]))
+        effects = validate_effects({item["name"]: item for item in status["items"]}, effects, reel_duration(plan))
+        base = ensure_base(storage, job)
+        plan_path = job_dir / "effects_plan.json"
+        write_fx_plan(plan_path, effects, reel_folders(storage, job["brand_id"])["library"])
+        fx(storage.root, plan_path, base, fx_out, width=recipe["width"])
+        ass_path = _write_captions(storage, job, plan, recipe, job_dir)
+        final, temp = _export_paths(storage, job, content)
+        run_tool(_burn_captions_args(fx_out, ass_path, temp), timeout=1800, cwd=job_dir)
+        os.replace(temp, final)
+        return finish_job(storage, job, final.relative_to(storage.root).as_posix(), effects_applied=effects)
+    except BaseException as exc:  # includes Ctrl+C: keep the previous reel and never leave the job mid-step
+        if temp is not None:
+            temp.unlink(missing_ok=True)
+        if final is not None and final.exists():
+            rel = final.relative_to(storage.root).as_posix()
+            if rel not in storage.read("content", job["content_id"]).get("asset_paths", []):
+                final.unlink()
+        message = f"Effects were not applied: {exc}" if str(exc) else f"Effects were not applied: {type(exc).__name__}"
+        failed = storage.update("reel_job", job_id, {"status": "done", "step": None, "effects_error": message})
+        if not isinstance(exc, Exception):
+            raise
+        return failed
+    finally:
+        fx_out.unlink(missing_ok=True)
