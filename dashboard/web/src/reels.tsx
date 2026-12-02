@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
-  ApiError, request, scopeValues, type BrainName, type ReelJob, type ReelType, type ReelsData, type Recipe, type Scope,
+  ApiError, request, scopeValues, type BrainName, type Effect, type ReelJob, type ReelType, type ReelsData, type Recipe, type Scope,
 } from "./api";
 import { Empty, Panel, Status, human, problem, when } from "./components";
 
@@ -18,6 +18,7 @@ const fileName = (path: string) => path.split("/").pop() || path;
 const newRequestId = () => crypto.randomUUID();
 
 function stepLabel(job: ReelJob) {
+  if (job.step === "effects" && inProgress(job)) return "Adding effects";
   if (job.status === "waiting_for_agent" && runnerDriven(job)) return "Planning the edit";
   if (job.status === "waiting_for_agent") return job.brain === "antigravity" ? "Waiting for Antigravity" : "Waiting for your agent";
   return STEP[job.status] || human(job.status);
@@ -61,7 +62,7 @@ export function ReelStudio({scope, csrf}: Props) {
     {error && <p className="error" role="alert">{error}</p>}
     <div className="two-col">
       <CreateReel data={data} post={post}/>
-      <Jobs data={data} post={post}/>
+      <Jobs data={data} post={post} query={query}/>
     </div>
     <ReelTypes data={data} post={post}/>
   </>;
@@ -174,7 +175,7 @@ function CreateReel({data, post}: {data: ReelsData; post: Post}) {
   </Panel>;
 }
 
-function JobRow({job, data, post}: {job: ReelJob; data: ReelsData; post: Post}) {
+function JobRow({job, data, post, query}: {job: ReelJob; data: ReelsData; post: Post; query: string}) {
   const [instruction, setInstruction] = useState("");
   const [brain, setBrain] = useState<BrainName>((BRAINS.includes(job.brain as BrainName) ? job.brain : data.default_brain) as BrainName);
   const [failure, setFailure] = useState("");
@@ -209,14 +210,118 @@ function JobRow({job, data, post}: {job: ReelJob; data: ReelsData; post: Post}) 
       </>}
     </div>
     {failure && <p className="error" role="alert">{failure}</p>}
+    {job.video_url && <EffectsPanel job={job} data={data} post={post} query={query}/>}
   </li>;
 }
 
-function Jobs({data, post}: {data: ReelsData; post: Post}) {
+type Words = {words: {text: string; start: number; end: number}[]; duration: number};
+const round = (value: number) => Math.round(value * 100) / 100;
+
+function EffectsPanel({job, data, post, query}: {job: ReelJob; data: ReelsData; post: Post; query: string}) {
+  const [rows, setRows] = useState<Effect[]>(job.effects ?? []);
+  const [focused, setFocused] = useState(0);
+  const [words, setWords] = useState<Words>();
+  const [taskId, setTaskId] = useState("");
+  const [note, setNote] = useState("");
+  const catalog = data.effects;
+  const items = catalog.available ? catalog.items : [];
+  const fps = data.types.find((t) => t.id === job.reel_type_id)?.recipe.fps ?? 30;
+  const task = data.tasks.find((t) => t.id === taskId);
+  const base = `owner/reels/job/${job.id}`;
+  const endFrom = (start: number) => round(Math.min(start + 2.5, words?.duration ?? start + 2.5));
+
+  function load(open: boolean) {
+    if (open && !words) request<Words>(`${base}/words?${query}`).then(setWords, (e) => setNote(problem(e)));
+  }
+  const change = (index: number, patch: Partial<Effect>) => setRows(rows.map((row, i) => i === index ? {...row, ...patch} : row));
+  const move = (index: number, by: number) => {
+    const next = [...rows];
+    [next[index], next[index + by]] = [next[index + by], next[index]];
+    setRows(next);
+    setFocused(index + by);
+  };
+  const add = () => {
+    const start = round(Math.min(Math.max((words?.duration ?? 1) - 0.5, 0), rows.at(-1)?.end ?? 0));
+    setRows([...rows, {fx: items[0]?.name ?? "", start, end: endFrom(start), options: {}}]);
+    setFocused(rows.length);
+  };
+  const pick = (start: number) => {
+    if (rows[focused]) change(focused, {start: round(start), end: endFrom(start)});
+  };
+  const send = (path: string) => {
+    setNote("");
+    const effects = rows.map(({text, ...row}) => text ? {...row, text} : row);
+    return post(`${base}/${path}`, {effects}).catch((e) => {setNote(problem(e)); return undefined;});
+  };
+
+  return <details className="disclosure effects" onToggle={(e) => load(e.currentTarget.open)}>
+    <summary>Effects{(job.effects_applied?.length ?? 0) > 0 && ` · ${job.effects_applied?.length} applied`}</summary>
+    <fieldset disabled={!catalog.available}>
+      {!catalog.available && <p className="muted">{catalog.detail}</p>}
+      {job.effects_error && <p className="error">{job.effects_error}</p>}
+      {fps > 30 && <p className="muted">Effects render at 30 fps.</p>}
+      {rows.length > 0 && job.effects_applied === null && (job.revisions?.length ?? 0) > 0 &&
+        <p className="muted">The edit changed. Check the effect times, then apply again.</p>}
+      {words && <div className="word-strip" aria-label="Words: click one to time the selected effect">
+        {words.words.map((word, i) => <button type="button" key={i} className="subtle" onClick={() => pick(word.start)}
+          title={`${word.start.toFixed(1)} s`}>{word.text}</button>)}
+      </div>}
+      <ol className="effect-rows">
+        {rows.map((row, index) => {
+          const item = items.find((i) => i.name === row.fx);
+          const label = `effect ${index + 1} (${row.fx})`;
+          return <li key={index} className={index === focused ? "effect-row focused" : "effect-row"} onFocus={() => setFocused(index)}>
+            <label className="compact">Effect<select value={row.fx} title={item?.description}
+              onChange={(e) => change(index, {fx: e.target.value, options: {}})}>
+              {!item && <option value={row.fx}>{row.fx}</option>}
+              {items.map((i) => <option key={i.name} value={i.name} title={i.description}>{i.name}</option>)}
+            </select></label>
+            <label className="compact">Start<input type="number" step={0.1} min={0} value={row.start}
+              onChange={(e) => change(index, {start: Number(e.target.value)})}/></label>
+            <label className="compact">End<input type="number" step={0.1} min={0} value={row.end}
+              onChange={(e) => change(index, {end: Number(e.target.value)})}/></label>
+            {item?.options.includes("text") && <label className="compact grow">Text<input value={row.text ?? ""} maxLength={200}
+              onChange={(e) => change(index, {text: e.target.value})}/></label>}
+            {item?.options.filter((o) => o !== "text").map((option) => <label key={option} className="compact option">{option}
+              <input value={row.options[option] ?? ""} maxLength={200} onChange={(e) => {
+                const options = {...row.options, [option]: e.target.value};
+                if (!e.target.value) delete options[option];
+                change(index, {options});
+              }}/></label>)}
+            <span className="row-buttons">
+              <button type="button" className="subtle" disabled={index === 0} aria-label={`Move ${label} up`}
+                onClick={() => move(index, -1)}>↑</button>
+              <button type="button" className="subtle" disabled={index === rows.length - 1} aria-label={`Move ${label} down`}
+                onClick={() => move(index, 1)}>↓</button>
+              <button type="button" className="subtle" aria-label={`Remove ${label}`}
+                onClick={() => {setRows(rows.filter((_, i) => i !== index)); setFocused(0);}}>✕</button>
+            </span>
+          </li>;
+        })}
+      </ol>
+      <div className="job-actions">
+        <button type="button" className="subtle" disabled={rows.length >= 20} onClick={add}>+ Add effect</button>
+        <button type="button" className="secondary" onClick={() => send("effects")}>Save</button>
+        <button type="button" className="secondary" disabled={rows.length === 0 || task?.status === "running"}
+          onClick={() => send("effects/check").then((r) => {if (r) setTaskId((r as {task_id: string}).task_id);})}>Preview frames</button>
+        <button type="button" className="primary" onClick={() => send("effects/apply")}>Apply effects</button>
+      </div>
+      {task?.status === "running" && <p role="status">Rendering check frames…</p>}
+      {task?.status === "failed" && <p className="error">{task.error}</p>}
+      {task?.status === "done" && <div className="check-frames">
+        {task.images?.map((name) => <img key={name} src={`/api/${base}/check/${name}?${query}&t=${taskId}`}
+          alt={`Check frame at ${name.replace(/^check_|\.png$/g, "")} s`}/>)}
+      </div>}
+      {note && <p className="error" role="alert">{note}</p>}
+    </fieldset>
+  </details>;
+}
+
+function Jobs({data, post, query}: {data: ReelsData; post: Post; query: string}) {
   return <Panel title="Jobs">
     <div aria-live="polite">
       {data.jobs.length === 0 ? <Empty>No reels yet.</Empty> :
-        <ul className="rows">{data.jobs.map((job) => <JobRow key={job.id} job={job} data={data} post={post}/>)}</ul>}
+        <ul className="rows">{data.jobs.map((job) => <JobRow key={job.id} job={job} data={data} post={post} query={query}/>)}</ul>}
     </div>
     <p className="muted">Finished reels wait in Review for your approval. Nothing is published.</p>
   </Panel>;
