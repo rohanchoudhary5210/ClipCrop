@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
-  ApiError, request, scopeValues, type BrainName, type Effect, type ReelJob, type ReelType, type ReelsData, type Recipe, type Scope,
+  ApiError, request, scopeValues, type BrainName, type Effect, type ReelJob, type ReelSource, type ReelType, type ReelsData, type Recipe, type Scope,
 } from "./api";
+import {
+  NUDGE, cutWords, draftFor, keepWords, keptMask, nudge, removeSegment, sentences, totalSeconds, type Segment,
+} from "./cut";
 import { Empty, Panel, Status, human, problem, when } from "./components";
 
 const BRAINS: BrainName[] = ["claude", "local", "antigravity"];
@@ -19,6 +22,7 @@ const newRequestId = () => crypto.randomUUID();
 
 function stepLabel(job: ReelJob) {
   if (job.step === "effects" && inProgress(job)) return "Adding effects";
+  if (job.step === "cut" && inProgress(job)) return "Rendering your cut";
   if (job.status === "waiting_for_agent" && runnerDriven(job)) return "Planning the edit";
   if (job.status === "waiting_for_agent") return job.brain === "antigravity" ? "Waiting for Antigravity" : "Waiting for your agent";
   return STEP[job.status] || human(job.status);
@@ -191,6 +195,7 @@ function JobRow({job, data, post, query}: {job: ReelJob; data: ReelsData; post: 
       <Status value={stepLabel(job)}/>
     </div>
     {job.error && <p className="error">{job.error}</p>}
+    {job.edit_error && <p className="error">{job.edit_error}</p>}
     {job.video_url && <video className="reel-video" controls preload="metadata" src={job.video_url}>
       Your browser cannot play this reel.</video>}
     {(job.revisions?.length ?? 0) > 0 && <p className="muted">Revisions: {job.revisions?.join(" → ")}</p>}
@@ -210,6 +215,7 @@ function JobRow({job, data, post, query}: {job: ReelJob; data: ReelsData; post: 
       </>}
     </div>
     {failure && <p className="error" role="alert">{failure}</p>}
+    {(job.status === "done" || job.status === "failed") && job.plan_path && <CutEditor job={job} post={post} query={query}/>}
     {job.video_url && <EffectsPanel job={job} data={data} post={post} query={query}/>}
   </li>;
 }
@@ -314,6 +320,159 @@ function EffectsPanel({job, data, post, query}: {job: ReelJob; data: ReelsData; 
       </div>}
       {note && <p className="error" role="alert">{note}</p>}
     </fieldset>
+  </details>;
+}
+
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+const MAX_HISTORY = 100;
+
+function CutEditor({job, post, query}: {job: ReelJob; post: Post; query: string}) {
+  const [source, setSource] = useState<ReelSource>();
+  const [segments, setSegments] = useState<Segment[]>([]);
+  const [past, setPast] = useState<Segment[][]>([]);
+  const [future, setFuture] = useState<Segment[][]>([]);
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  const player = useRef<HTMLVideoElement>(null);
+  const transcript = useRef<HTMLDivElement>(null);
+  const base = `owner/reels/job/${job.id}`;
+  const key = `clipcrop.cut.${job.id}`;
+  const clipUrl = (path: string) => `/api/${base}/clip/${source?.clips.find((c) => c.path === path)?.index ?? 0}?${query}`;
+
+  function load(open: boolean) {
+    if (!open || source) return;
+    request<ReelSource>(`${base}/source?${query}`).then((next) => {
+      let stored: unknown = null;
+      try {stored = JSON.parse(localStorage.getItem(key) || "null");} catch {/* a broken or blocked draft is ignored */}
+      setSource(next);
+      setSegments(draftFor(stored, next.segments) ?? next.segments);
+    }, (e) => setNote(problem(e)));
+  }
+  const show = (next: Segment[], nextPast: Segment[][], nextFuture: Segment[][]) => {
+    setSegments(next);
+    setPast(nextPast);
+    setFuture(nextFuture);
+    try {localStorage.setItem(key, JSON.stringify({base: source?.segments, segments: next}));} catch {/* autosave is a convenience */}
+  };
+  const change = (next: Segment[]) => {
+    if (next !== segments) show(next, [...past, segments].slice(-MAX_HISTORY), []);
+  };
+  const undo = () => {if (past.length) show(past[past.length - 1], past.slice(0, -1), [segments, ...future]);};
+  const redo = () => {if (future.length) show(future[0], [...past, segments].slice(-MAX_HISTORY), future.slice(1));};
+
+  function selection() {
+    const picked = window.getSelection();
+    if (!picked || picked.isCollapsed || !picked.rangeCount || !transcript.current) return null;
+    const range = picked.getRangeAt(0);
+    const spans = [...transcript.current.querySelectorAll<HTMLElement>("span[data-word]")].filter((s) => range.intersectsNode(s));
+    if (!spans.length) return null;
+    if (spans.some((s) => s.dataset.clip !== spans[0].dataset.clip)) {
+      setNote("Select words from one clip at a time.");
+      return null;
+    }
+    const clip = source?.clips[Number(spans[0].dataset.clip)];
+    return clip ? {clip, from: Number(spans[0].dataset.word), to: Number(spans[spans.length - 1].dataset.word)} : null;
+  }
+  const act = (cut: boolean) => {
+    const picked = selection();
+    if (!picked) return;
+    setNote("");
+    change(cut ? cutWords(segments, picked.clip, picked.from, picked.to) : keepWords(segments, picked.clip, picked.from, picked.to));
+  };
+  function keys(event: KeyboardEvent) {
+    const mod = event.ctrlKey || event.metaKey;
+    if (mod && event.key.toLowerCase() === "z") {event.preventDefault(); if (event.shiftKey) redo(); else undo(); return;}
+    if (mod && event.key.toLowerCase() === "y") {event.preventDefault(); redo(); return;}
+    if ((event.target as HTMLElement).closest("button, input, a, summary, video")) return;
+    if (event.key === "Delete" || event.key === "Backspace") {event.preventDefault(); act(true);}
+    if (event.key === "Enter") {event.preventDefault(); act(false);}
+  }
+  const play = (segment: Segment) => {
+    if (!player.current) return;
+    player.current.src = `${clipUrl(segment.clip)}#t=${segment.in},${segment.out}`;
+    player.current.play().catch(() => undefined);
+  };
+  async function save() {
+    setSaving(true);
+    setNote("");
+    try {
+      await post(`${base}/cut`, {segments});
+      try {localStorage.removeItem(key);} catch {/* nothing to clear */}
+    } catch (caught) {
+      setNote(problem(caught));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const total = totalSeconds(segments);
+  const blocked = !source ? "" : segments.length === 0 ? "Keep at least one piece." :
+    total > source.limit ? `Longer than this reel type allows (max ${clock(source.limit)}).` : "";
+  return <details className="disclosure cut" onToggle={(e) => load(e.currentTarget.open)}>
+    <summary>Edit cut</summary>
+    <div className="disclosure-body" onKeyDown={keys}>
+      {!source ? (note ? <p className="error" role="alert">{note}</p> : <p role="status">Loading the transcript…</p>) : <>
+        <div className="cut-head">
+          <strong>{clock(total)} / max {clock(source.limit)}</strong>
+          <button type="button" className="subtle" disabled={!past.length} aria-label="Undo" onClick={undo}>↶</button>
+          <button type="button" className="subtle" disabled={!future.length} aria-label="Redo" onClick={redo}>↷</button>
+        </div>
+        <ol className="cut-strip" aria-label="Pieces in order">
+          {segments.map((segment, i) => {
+            const clip = source.clips.find((c) => c.path === segment.clip);
+            const broll = clip ? !clip.has_audio : false;
+            const piece = `piece ${i + 1}`;
+            return <li key={i} className="cut-tile">
+              <video muted preload="metadata" src={`${clipUrl(segment.clip)}#t=${segment.in}`} aria-hidden="true"/>
+              <span>{(segment.out - segment.in).toFixed(1)} s{broll && " · B-roll"}</span>
+              <span className="row-buttons">
+                <button type="button" className="subtle" aria-label={`Play ${piece}`} onClick={() => play(segment)}>▶</button>
+                {broll && <button type="button" className="subtle" aria-label={`Remove ${piece}`}
+                  onClick={() => change(removeSegment(segments, i))}>✕</button>}
+              </span>
+              {(["in", "out"] as const).map((edge) => <span key={edge} className="row-buttons">
+                {edge === "in" ? "In" : "Out"}
+                <button type="button" className="subtle" aria-label={`Move ${piece} ${edge === "in" ? "start" : "end"} earlier`}
+                  onClick={() => change(nudge(segments, i, edge, -NUDGE, source.clips))}>−</button>
+                <button type="button" className="subtle" aria-label={`Move ${piece} ${edge === "in" ? "start" : "end"} later`}
+                  onClick={() => change(nudge(segments, i, edge, NUDGE, source.clips))}>+</button>
+              </span>)}
+            </li>;
+          })}
+        </ol>
+        <video ref={player} className="cut-player" controls preload="none">Your browser cannot play this clip.</video>
+        <div className="job-actions">
+          <button type="button" className="secondary" onMouseDown={(e) => e.preventDefault()} onClick={() => act(true)}>Cut</button>
+          <button type="button" className="secondary" onMouseDown={(e) => e.preventDefault()} onClick={() => act(false)}>Keep</button>
+          <span className="muted">Select words, then Cut (Delete) or Keep (Enter).</span>
+        </div>
+        <div className="cut-transcript" ref={transcript}>
+          {source.clips.filter((clip) => clip.words.length).map((clip) => {
+            const kept = keptMask(clip, segments);
+            return <section key={clip.index}>
+              <h4>{clip.name}</h4>
+              {sentences(clip).map(([a, b]) => {
+                const all = kept.slice(a, b + 1).every(Boolean);
+                return <p key={a} className="cut-line">
+                  <input type="checkbox" checked={all} aria-label={`Keep “${clip.words[a].text}…”`}
+                    onChange={() => change(all ? cutWords(segments, clip, a, b) : keepWords(segments, clip, a, b))}/>
+                  <span>{clip.words.slice(a, b + 1).map((word, j) => <span key={a + j} data-clip={clip.index} data-word={a + j}
+                    className={kept[a + j] ? "kept" : "cut"}>{word.text} </span>)}</span>
+                </p>;
+              })}
+            </section>;
+          })}
+        </div>
+        <div className="job-actions">
+          <button type="button" className="primary" disabled={Boolean(blocked) || saving} onClick={save}>
+            {saving ? "Saving…" : "Save & render"}</button>
+          <button type="button" className="secondary" onClick={() => change(source.ai_segments)}>Reset to AI cut</button>
+          <a className="secondary" download href={`/api/${base}/timeline.xml?${query}`}>Download timeline</a>
+        </div>
+        {blocked && <p className="muted">{blocked}</p>}
+        {note && <p className="error" role="alert">{note}</p>}
+      </>}
+    </div>
   </details>;
 }
 

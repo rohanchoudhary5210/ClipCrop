@@ -1,3 +1,6 @@
+import type {Segment, SourceClip} from "./cut";
+export type {Segment, SourceClip} from "./cut";
+
 export type Scope = { brand_id: string; project_id: string; account_id: string };
 export type Session = {
   unlocked: boolean; csrf: string; owner_key_configured?: boolean;
@@ -85,8 +88,10 @@ export type ReelType = { id: string; name: string; revision: number; recipe: Rec
 export type ReelJob = {
   id: string; revision: number; status: string; brain?: string; content_id: string; reel_type_id: string;
   error?: string | null; video_url?: string | null; created_at: string; revisions?: string[];
-  effects?: Effect[]; effects_applied?: Effect[] | null; effects_error?: string | null; step?: "effects" | null;
+  effects?: Effect[]; effects_applied?: Effect[] | null; effects_error?: string | null; step?: "effects" | "cut" | null;
+  plan_path?: string | null; edit_error?: string | null;
 };
+export type ReelSource = {clips: SourceClip[]; segments: Segment[]; ai_segments: Segment[]; limit: number};
 export type Effect = { fx: string; start: number; end: number; text?: string; options: Record<string, string> };
 export type EffectItem = { name: string; description: string; options: string[] };
 export type EffectCatalog = { available: true; items: EffectItem[] } | { available: false; detail: string };
