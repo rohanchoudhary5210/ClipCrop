@@ -73,6 +73,12 @@ class CreatePage(tk.Frame):
         self.title.pack(side="left")
         self.subtitle = label(head, "", muted=True, size=12)
         self.subtitle.pack(side="left", padx=(8, 0), pady=(4, 0))
+        # raw footage: your own recording is the voice (and the video, except for My voice)
+        self.mode, self.layout = tk.StringVar(value="faceless"), tk.StringVar(value="voice")
+        self.rec = {"recording": "", "facecam": "", "offset": 0.0}
+        self.heard, self.takes, self._reading = None, [], ""
+        Seg(head, [("faceless", "Faceless"), ("raw", "Raw footage")], self.mode, self._apply_mode,
+            small=True).pack(side="left", padx=(16, 0))
 
         # ---------- storyboard ----------
         board = tk.Frame(self, bg=C["deep"], highlightthickness=1, highlightbackground=C["line"])
@@ -142,6 +148,29 @@ class CreatePage(tk.Frame):
         self.p_text.pack(fill="x")
         self.p_text.bind("<KeyRelease>", lambda e: self._text_changed())
 
+        # raw footage: what was heard, which take, and the cut's edges
+        self.raw_part = tk.Frame(self._holder(b), bg=C["card"])
+        label(self.raw_part, "Heard in your recording", muted=True, size=9, bg=C["card"]).pack(anchor="w",
+                                                                                           pady=(12, 4))
+        self.r_heard = label(self.raw_part, "", size=10, bg=C["card"], wraplength=440)
+        self.r_heard.pack(anchor="w", fill="x")
+        self.r_takes = tk.Frame(self.raw_part, bg=C["card"])
+        self.r_takes.pack(fill="x", pady=(8, 0))
+        nr = tk.Frame(self.raw_part, bg=C["card"])
+        nr.pack(fill="x", pady=(10, 0))
+        self.r_nudge = {}
+        for key, text in (("tin", "Start"), ("tout", "End")):
+            label(nr, text, muted=True, size=9, bg=C["card"]).pack(side="left", padx=(0 if key == "tin" else 16, 6))
+            Btn(nr, "−0.1 s", lambda k=key: self._nudge(k, -0.1), small=True).pack(side="left")
+            self.r_nudge[key] = tk.Label(nr, text="0.0", bg=C["card"], fg=C["fg2"], font=FM(9), width=5)
+            self.r_nudge[key].pack(side="left")
+            Btn(nr, "+0.1 s", lambda k=key: self._nudge(k, 0.1), small=True).pack(side="left")
+        label(self.raw_part, "Preview plays this part with the chosen take", muted=True, size=8,
+              bg=C["card"]).pack(anchor="w", pady=(6, 0))
+
+        b0, b = b, tk.Frame(self._holder(b), bg=C["card"])  # the background controls, hidden for raw video
+        self.p_bgsec = b
+        b.pack(fill="x")
         label(b, "Background for this part", muted=True, size=9, bg=C["card"]).pack(anchor="w", pady=(12, 6))
         row = tk.Frame(b, bg=C["field"], highlightthickness=1, highlightbackground=C["line"])
         row.pack(fill="x")
@@ -172,21 +201,23 @@ class CreatePage(tk.Frame):
         self.p_startlbl = label(g, "seconds into the clip", muted=True, size=8, bg=C["card"])
         self.p_startlbl.grid(row=2, column=0, sticky="w", pady=(2, 0))
 
+        b = b0
         label(b, "More for this part", size=10, weight="bold", bg=C["card"]).pack(anchor="w", pady=(18, 8))
         m = tk.Frame(b, bg=C["card"])
         m.pack(fill="x")
         m.columnconfigure(0, weight=1, uniform="m")
         m.columnconfigure(1, weight=1, uniform="m")
-        self.p_opts = {}
+        self.p_opts, self.p_optw = {}, {}
 
         def opt(r, c, text, key, options):
-            label(m, text, muted=True, size=9, bg=C["card"]).grid(row=r, column=c, sticky="w",
-                                                                  padx=(0 if c == 0 else 12, 0), pady=(0, 4))
+            lb = label(m, text, muted=True, size=9, bg=C["card"])
+            lb.grid(row=r, column=c, sticky="w", padx=(0 if c == 0 else 12, 0), pady=(0, 4))
             var = tk.StringVar(value=options[0][0])
             cb = ttk.Combobox(m, textvariable=var, values=[l for l, _ in options], state="readonly")
             cb.grid(row=r + 1, column=c, sticky="ew", padx=(0 if c == 0 else 12, 0), pady=(0, 12))
             cb.bind("<<ComboboxSelected>>", lambda e, k=key: self._part_opt(k))
             self.p_opts[key] = (var, options)
+            self.p_optw[key] = (lb, cb)
 
         opt(0, 0, "Pause after it", "pause", PAUSES)
         opt(0, 1, "Voice speed", "rate", RATES)
@@ -216,8 +247,39 @@ class CreatePage(tk.Frame):
                   "words": tk.IntVar(value=3), "upper": tk.BooleanVar(), "bg_mode": tk.StringVar()}
         self.caption, self.keywords = tk.StringVar(), tk.StringVar()
 
-        def lab(text, top=12):
-            label(b, text, muted=True, size=9, bg=C["card"]).pack(anchor="w", pady=(top, 4))
+        def lab(text, top=12, parent=None):
+            label(parent or b, text, muted=True, size=9, bg=C["card"]).pack(anchor="w", pady=(top, 4))
+
+        # ---- raw footage: the recording (shown only in Raw footage mode) ----
+        rc = self.rec_card = tk.Frame(self._holder(b), bg=C["card"])
+        label(rc, "Your recording", size=10, weight="bold", bg=C["card"]).pack(anchor="w")
+        fr = tk.Frame(rc, bg=C["card"])
+        fr.pack(fill="x", padx=(0, 12), pady=(6, 0))
+        self.r_file = label(fr, "No recording picked", size=10, bg=C["card"])
+        self.r_file.pack(side="left", fill="x", expand=True)
+        Btn(fr, "Choose", self.choose_recording, small=True, icon="open").pack(side="right")
+        lab("Layout", 10, rc)
+        Seg(rc, [("voice", "My voice"), ("me", "Me"), ("screen", "Screen + face"), ("split", "Split")], self.layout,
+            self._apply_mode, small=True).pack(fill="x", padx=(0, 12))
+        self.r_lhint = label(rc, "", muted=True, size=8, bg=C["card"], wraplength=340)
+        self.r_lhint.pack(anchor="w", pady=(4, 0))
+        cam = self.cam_box = tk.Frame(self._holder(rc), bg=C["card"])
+        lab("Face cam file", 10, cam)
+        cr = tk.Frame(cam, bg=C["card"])
+        cr.pack(fill="x", padx=(0, 12))
+        self.r_cam = label(cr, "None", size=10, bg=C["card"])
+        self.r_cam.pack(side="left", fill="x", expand=True)
+        Btn(cr, "", lambda: self._set_cam(""), kind="quiet", small=True, icon="close").pack(side="right")
+        Btn(cr, "Choose", self.choose_facecam, small=True, icon="open").pack(side="right", padx=(0, 4))
+        orow = tk.Frame(cam, bg=C["card"])
+        orow.pack(fill="x", pady=(8, 0))
+        label(orow, "Face cam offset", muted=True, size=9, bg=C["card"]).pack(side="left")
+        Btn(orow, "+0.1 s", lambda: self._cam_offset(0.1), small=True).pack(side="right", padx=(0, 12))
+        self.r_off = tk.Label(orow, text="0.0 s", bg=C["card"], fg=C["fg2"], font=FM(9), width=6)
+        self.r_off.pack(side="right")
+        Btn(orow, "−0.1 s", lambda: self._cam_offset(-0.1), small=True).pack(side="right")
+        self.r_status = label(rc, "", muted=True, size=9, bg=C["card"], wraplength=340)
+        self.r_status.pack(anchor="w", pady=(10, 14))
 
         lab("Saved style", 0)
         pr = tk.Frame(b, bg=C["card"])
@@ -228,11 +290,13 @@ class CreatePage(tk.Frame):
         self.preset_cb.bind("<<ComboboxSelected>>", lambda e: self.apply_preset())
         Btn(pr, "", self.delete_preset, kind="quiet", small=True, icon="delete").pack(side="right", padx=(4, 0))
         Btn(pr, "Save", self.save_preset, small=True, icon="save").pack(side="right", padx=(6, 0))
-        lab("Voice", 16)
-        cb = self.app.voice_box(b, self.v["voice"])
+        vs = self.voice_sec = tk.Frame(self._holder(b), bg=C["card"])
+        vs.pack(fill="x")
+        lab("Voice", 16, vs)
+        cb = self.app.voice_box(vs, self.v["voice"])
         cb.pack(fill="x", padx=(0, 12))
         cb.bind("<<ComboboxSelected>>", lambda e: self.changed())
-        self._slider(b, "Speed", self.v["rate"], -30, 40, lambda v: f"{int(v):+d}%")
+        self._slider(vs, "Speed", self.v["rate"], -30, 40, lambda v: f"{int(v):+d}%")
         lab("Music")
         MusicField(b, self.v["music"], self.changed).pack(fill="x", padx=(0, 12))
         self._slider(b, "Volume", self.v["music_volume"], 0, 50, lambda v: f"{int(v)}%")
@@ -271,11 +335,14 @@ class CreatePage(tk.Frame):
             Toggle(r, self.x[key], self.changed).pack(side="left")
             label(r, "  " + text, size=10, bg=C["card"]).pack(side="left")
 
-        lab("Landscape clips", 20)
+        b0, b = b, tk.Frame(self._holder(b), bg=C["card"])  # backgrounds: hidden when your video is the picture
+        self.bg_sec = b
+        b.pack(fill="x")
+        lab("Landscape clips", 20, b)
         self.fit = tk.StringVar(value="fill")
         Seg(b, [("fill", "Fill, crop the sides"), ("blur", "Fit with blur")], self.fit, self.changed,
             small=True).pack(fill="x", padx=(0, 12))
-        lab("Background for parts without a clip", 20)
+        lab("Background for parts without a clip", 20, b)
         Seg(b, DEFAULT_BG, self.v["bg_mode"], self.changed, small=True).pack(fill="x", padx=(0, 12))
         self.kwrow = tk.Frame(b, bg=C["card"])
         label(self.kwrow, "Stock search words, comma separated", muted=True, size=9, bg=C["card"]).pack(
@@ -283,6 +350,7 @@ class CreatePage(tk.Frame):
         ttk.Entry(self.kwrow, textvariable=self.keywords).pack(fill="x")
         self.kwanchor = tk.Frame(b, bg=C["card"])
         self.kwanchor.pack(fill="x")
+        b = b0
 
         lab("Post caption and hashtags", 20)
         ttk.Entry(b, textvariable=self.caption).pack(fill="x", padx=(0, 12))
@@ -307,12 +375,164 @@ class CreatePage(tk.Frame):
         Slider(row, var, lo, hi, self.changed, width=120).pack(side="left", fill="x", expand=True)
         var.trace_add("write", lambda *a: val.configure(text=fmt(float(var.get() or 0))))
 
+    @staticmethod
+    def _holder(parent):
+        """An always-packed slot, so a section inside it can hide and come back in the same place."""
+        h = tk.Frame(parent, bg=parent["bg"])
+        h.pack(fill="x")
+        return h
+
+    # ================= raw footage =================
+    def raw(self):
+        return self.mode.get() == "raw"
+
+    def _apply_mode(self, *_):
+        raw, layout = self.raw(), self.layout.get()
+        own_video = raw and layout != "voice"
+        for w, on in ((self.rec_card, raw), (self.voice_sec, not raw), (self.bg_sec, not own_video),
+                      (self.p_bgsec, not own_video), (self.raw_part, raw), (self.cam_box, raw and layout == "split")):
+            if on and not w.winfo_manager():
+                w.pack(fill="x")
+            elif not on and w.winfo_manager():
+                w.pack_forget()
+        for key in ("pause", "rate"):  # your own voice sets its own pace
+            for w in self.p_optw[key]:
+                w.grid_remove() if raw else w.grid()
+        self.r_lhint.configure(text={
+            "voice": "Only your voice is used (phone or PC mic is fine). Clips play under it, as in faceless reels.",
+            "me": "You on camera, filling the frame.",
+            "screen": "A screen recording with a small webcam box, on a blurred background.",
+            "split": "Screen on top, a separate face cam file below."}[layout])
+        rec = self.rec["recording"]
+        self.r_file.configure(text=os.path.basename(rec) if rec else "No recording picked")
+        if raw and rec and self.heard is None and not self._reading:
+            self._read_recording()
+        self._match()
+        if self.parts and len(self.frames) == len(self.parts):
+            self.select(self.sel, save=False)  # typed text is already saved on every key
+
+    def choose_recording(self):
+        p = filedialog.askopenfilename(title="Your recording of this script", filetypes=[
+            ("Video or audio", "*.mp4 *.mkv *.mov *.webm *.avi *.mp3 *.wav *.m4a *.aac *.ogg *.flac"),
+            ("All files", "*.*")])
+        if not p:
+            return
+        self.rec["recording"] = os.path.abspath(p)
+        self.heard = None
+        for q in self.parts:  # takes and nudges belonged to the old recording
+            q.update(take=None, tin=0.0, tout=0.0)
+        self._apply_mode()
+
+    def choose_facecam(self):
+        p = filedialog.askopenfilename(title="Face cam file", filetypes=[
+            ("Video", "*.mp4 *.mkv *.mov *.webm *.avi"), ("All files", "*.*")])
+        if p:
+            self._set_cam(os.path.abspath(p))
+
+    def _set_cam(self, path):
+        self.rec["facecam"] = path
+        self.r_cam.configure(text=os.path.basename(path) if path else "None")
+
+    def _cam_offset(self, d):
+        self.rec["offset"] = round(self.rec["offset"] + d, 2)
+        self.r_off.configure(text=f"{self.rec['offset']:+.1f} s")
+
+    def _read_recording(self):
+        import threading
+        path = self.rec["recording"]
+        if not os.path.exists(path):
+            self.r_status.configure(text="The recording isn't there any more. Choose it again.", fg=C["red"])
+            return
+        self._reading = path
+        self.r_status.configure(text="Reading your recording… the first time takes a minute or two.", fg=C["muted"])
+
+        def work():
+            words, msg = None, ""
+            try:
+                from core.raw.cache import words_for
+                words = words_for(path)
+            except Exception as e:  # NoSpeech, SpeechEngineMissing, a broken file: all shown on the card
+                msg = str(e)
+            self.app.call(lambda: self._heard_ready(path, words, msg))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _heard_ready(self, path, words, msg):
+        self._reading = ""
+        if path != self.rec["recording"]:
+            return self._apply_mode()  # another recording was picked meanwhile: read that one
+        self.heard = words
+        self.r_status.configure(text=msg or f"{len(words)} words heard. Each frame shows the take it uses.",
+                                fg=C["red"] if msg else C["muted"])
+        self._match()
+        if len(self.frames) == len(self.parts):
+            self.select(self.sel, save=False)
+
+    def _match(self, only=None):
+        if not self.raw() or not self.heard:
+            self.takes = []
+            return
+        from core.raw.match import find_takes
+        if only is not None and len(self.takes) == len(self.parts):
+            idx = [only]
+        else:
+            self.takes, idx = [[] for _ in self.parts], range(len(self.parts))
+        for i in idx:
+            t = self.parts[i]["text"]
+            self.takes[i] = find_takes(t, self.heard) if t.strip() else []
+
+    def _take(self, i):
+        """The chosen take of part i, or None."""
+        if i >= len(self.takes) or not self.takes[i]:
+            return None
+        from core.raw.match import pick
+        return pick(self.takes[i], self.parts[i]["take"])
+
+    def _span(self, i):
+        from core.raw.match import span
+        p = self.parts[i]
+        return span(self._take(i), self.heard, p["tin"], p["tout"])
+
+    def _raw_part(self):
+        p, i = self.parts[self.sel], self.sel
+        for w in self.r_takes.winfo_children():
+            w.destroy()
+        for k in ("tin", "tout"):
+            self.r_nudge[k].configure(text=f"{p[k]:+.1f}")
+        if not self.rec["recording"]:
+            return self.r_heard.configure(text="Choose your recording in the Look panel.", fg=C["muted"])
+        if self.heard is None:
+            return self.r_heard.configure(text="Reading your recording…" if self._reading else
+                                          "The recording couldn't be read. See the Look panel.", fg=C["muted"])
+        take = self._take(i)
+        if take is None:
+            return self.r_heard.configure(text="⚠ Not found in the recording. It will be left out. Check that the "
+                                               "words here match what you said.", fg=C["red"])
+        self.r_heard.configure(text=" ".join(w.text for w in self.heard[take.first:take.last + 1]), fg=C["fg"])
+        takes = self.takes[i]
+        if len(takes) > 1:
+            var = tk.IntVar(value=takes.index(take))
+            Seg(self.r_takes, [(n, f"Take {n + 1} · {clock(t.start)}") for n, t in enumerate(takes)], var,
+                lambda: self._pick_take(var.get()), small=True).pack(anchor="w")
+
+    def _pick_take(self, n):
+        self.parts[self.sel].update(take=n, tin=0.0, tout=0.0)
+        self._raw_part()
+        self._paint_sel()
+        self._part_time()
+
+    def _nudge(self, key, d):
+        p = self.parts[self.sel]
+        p[key] = round(p[key] + d, 2)
+        self.r_nudge[key].configure(text=f"{p[key]:+.1f}")
+        self._paint_sel()
+        self._part_time()
+
     # ================= parts =================
     @staticmethod
     def _part(kind, text="", bg="", start=0.0, zoom="auto", pause=0.0, rate=0, zamt=None, cpos=None, cap=True,
-              fit=None):
+              fit=None, take=None, tin=0.0, tout=0.0):
         return {"kind": kind, "text": text, "bg": bg, "start": start, "zoom": zoom, "pause": pause, "rate": rate,
-                "zamt": zamt, "cpos": cpos, "cap": cap, "fit": fit}
+                "zamt": zamt, "cpos": cpos, "cap": cap, "fit": fit, "take": take, "tin": tin, "tout": tout}
 
     def part_name(self, i):
         p = self.parts[i]
@@ -324,8 +544,11 @@ class CreatePage(tk.Frame):
 
     def _times(self):
         out, t = [], 0.0
-        for p in self.parts:
-            d = secs(p["text"])
+        for i, p in enumerate(self.parts):
+            if self.takes:  # raw footage: the real length of the chosen take
+                d = (lambda s: s[1] - s[0])(self._span(i)) if self._take(i) else 0.0
+            else:
+                d = secs(p["text"])
             out.append((t, t + d))
             t += d
         return out
@@ -384,6 +607,7 @@ class CreatePage(tk.Frame):
                         fill=C["fg2"])
         add.create_text(56, FRAME_W * 8 // 9 + 14, text="Add line", font=F(9), fill=C["fg2"])
         add.bind("<Button-1>", lambda e: self.add_line())
+        self._match()  # parts were added, removed or moved
         self.refresh_frames()
 
     def refresh_frames(self):
@@ -410,7 +634,12 @@ class CreatePage(tk.Frame):
             on = i == self.sel
             pv.configure(highlightbackground=C["fg"] if on else C["deep"])
             nm.configure(fg=C["fg"] if on else C["fg2"], text=self.part_name(i))
-            tm.configure(text=clock(times[i][1] - times[i][0]) if p["text"].strip() else "–")
+            if self.takes and p["text"].strip():
+                from core.raw.status import frame_status
+                st = frame_status(self.takes[i], p["take"])
+                tm.configure(text=st, fg=C["red"] if not self.takes[i] else C["muted"])
+            else:
+                tm.configure(text=clock(times[i][1] - times[i][0]) if p["text"].strip() else "–", fg=C["muted"])
         self._meta()
 
     def _meta(self):
@@ -449,6 +678,8 @@ class CreatePage(tk.Frame):
         for b in (self.p_left, self.p_right, self.p_del):
             b.enable(line)
         self._bg_row()
+        if self.raw():
+            self._raw_part()
         self._part_time()
         self._paint_sel()
 
@@ -471,6 +702,10 @@ class CreatePage(tk.Frame):
 
     def _refresh_one(self):
         self._job = None
+        if self.takes:  # the words changed: find this part again in the recording
+            self._match(only=self.sel)
+            self._raw_part()
+            self._part_time()
         if 0 <= self.sel < len(self.frames):
             self._draw_frame(self.sel)
         self._paint_sel()
@@ -582,24 +817,36 @@ class CreatePage(tk.Frame):
         pauses, rates = list(st.get("pauses") or []), list(st.get("rates") or [])
         zamts, cys, hide = list(st.get("zoom_amts") or []), list(st.get("cap_ys") or []), list(st.get("cap_hide") or [])
         fits = list(st.get("fits") or [])
+        rts = list(st.get("raw_takes") or [])
         seg_idx = list(range(len(lines) + 1)) + ([len(lines) + 1] if has_cta else [None])
         self.parts = []
         for k, t, si in zip(kinds, texts, seg_idx):
             get = (lambda lst: lst[si] if si is not None and si < len(lst) else None)
             z = get(zooms)
             za = get(zamts)
+            rt = get(rts) if isinstance(get(rts), dict) else {}
             self.parts.append(self._part(k, t, get(bgs) or "", float(get(starts) or 0),
                                          z if z in ("in", "out", "off") else "auto",
                                          pause=float(get(pauses) or 0), rate=int(get(rates) or 0),
                                          zamt=None if za in (None, "") else float(za),
                                          cpos=int(get(cys)) if get(cys) else None, cap=not get(hide),
-                                         fit=get(fits) if get(fits) in ("fill", "blur") else None))
+                                         fit=get(fits) if get(fits) in ("fill", "blur") else None,
+                                         take=rt.get("take"), tin=float(rt.get("in") or 0),
+                                         tout=float(rt.get("out") or 0)))
         self.caption.set(s.get("caption", ""))
         self.keywords.set(", ".join(s.get("keywords", [])))
         self._load_look(st)
+        rec = st.get("recording") or ""
+        if rec != self.rec["recording"]:
+            self.heard = None
+        self.rec = {"recording": rec, "facecam": "", "offset": 0.0}
+        self._set_cam(st.get("facecam") or "")
+        self._cam_offset(float(st.get("facecam_offset") or 0))
+        self.layout.set(st.get("layout") if st.get("layout") in ("voice", "me", "screen", "split") else "voice")
+        self.mode.set("raw" if st.get("mode") == "raw" else "faceless")
         self.sel = 0
         self.render_board()
-        self.select(0, save=False)
+        self._apply_mode()  # shows the raw controls, starts reading the recording and selects the hook
 
     def _load_look(self, st):
         """Set the Look panel from a style (missing values come from Settings)."""
@@ -667,6 +914,13 @@ class CreatePage(tk.Frame):
         st["show_hook_text"] = bool(self.x["hook"].get())
         st["show_watermark"] = bool(self.x["mark"].get())
         st["clip_fit"] = self.fit.get()
+        if self.raw():
+            st.update(mode="raw", recording=self.rec["recording"], layout=self.layout.get())
+            if self.layout.get() == "split":
+                st.update(facecam=self.rec["facecam"], facecam_offset=self.rec["offset"])
+            rts = [{"take": p["take"], "in": p["tin"], "out": p["tout"]} for p in segs]
+            if any(r["take"] is not None or r["in"] or r["out"] for r in rts):
+                st["raw_takes"] = rts
         return {"hook": hook, "lines": [p["text"].strip() for p in lines], "cta": end["text"].strip(),
                 "caption": self.caption.get().strip(),
                 "keywords": [x.strip() for x in self.keywords.get().split(",") if x.strip()], "style": st}
@@ -676,6 +930,18 @@ class CreatePage(tk.Frame):
         if not item["hook"] or not item["lines"]:
             messagebox.showinfo("ReelBot", "Write a hook and at least one line first.")
             return
+        if self.raw():
+            if not self.rec["recording"]:
+                messagebox.showinfo("ReelBot", "Choose your recording first (Look panel, Your recording).")
+                return
+            if self.layout.get() == "split" and not self.rec["facecam"]:
+                messagebox.showinfo("ReelBot", "The Split layout needs a face cam file. Pick one, or choose "
+                                               "Screen + face.")
+                return
+            lost = sum(1 for i, p in enumerate(self.parts) if p["text"].strip() and self.takes and not self.takes[i])
+            if lost and not messagebox.askyesno("ReelBot", (f"{lost} lines weren't found and will be left out."
+                                                           if lost > 1 else "1 line wasn't found and will be left out.") + " Make the reel anyway?"):
+                return
         if self._copy:
             self.sid, self._copy = library.new_id(item), False
         self.sid = library.save_one(item, self.sid)
@@ -806,7 +1072,8 @@ class CreatePage(tk.Frame):
                     self.app.toast(f"Loaded the first of {len(items)} reels. Batch makes all of them")
             # keep the current look (voice, music, captions...). Per-part settings belonged to the old parts,
             # so they are dropped unless the JSON brings its own.
-            per_part = ("backgrounds", "bg_starts", "zooms", "pauses", "rates", "zoom_amts", "cap_ys", "cap_hide")
+            per_part = ("backgrounds", "bg_starts", "zooms", "pauses", "rates", "zoom_amts", "cap_ys", "cap_hide",
+                        "raw_takes")
             cur = {k: v for k, v in self.build_item()["style"].items() if k not in per_part}
             item = dict(item, style=dict(cur, **(item.get("style") or {})),
                         caption=item.get("caption") or self.caption.get())

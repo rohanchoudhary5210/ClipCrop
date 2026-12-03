@@ -113,3 +113,11 @@ def test_faceless_path_untouched(monkeypatch, tmp_path):
     with pytest.raises(Sentinel):
         render.make_reel(dict(SCRIPT), dict(DEFAULTS, music="none"), {}, print, out_dir=str(tmp_path), record=False)
     assert "core.raw.render" not in sys.modules
+
+
+def test_video_layout_on_audio_only_recording_says_so(raw, tmp_path):
+    rr, rec, work = raw
+    audio = tmp_path / "phone.wav"
+    ff.run(["-i", str(rec), "-vn", str(audio)])
+    with pytest.raises(RuntimeError, match="no picture"):
+        rr.make_raw(SCRIPT, _cfg(str(audio), "me"), str(work), print)

@@ -88,19 +88,20 @@ Then press Make reel. The video lands in output\\ with a .txt (post caption) and
 No scripts yet? The Write scripts page builds a prompt for ChatGPT or Claude. Or let an AI agent do all of it:
 see "Let an AI make many reels"."""),
 
-    ("Your recording  (raw footage)", """\
-Record yourself reading the script, line by line. Fluffed a line? Just say it again: the last take is kept.
-In the script's style, set:
-     "mode": "raw",  "recording": "C:\\\\Videos\\\\take1.mp4",  "layout": one of
-       voice    only your voice (phone or PC mic is fine); stock clips play under it, as in faceless reels
-       me       you on camera, filling the frame
-       screen   a screen recording with a small webcam box, on a blurred background
-       split    screen on top, a separate face cam file below: also set "facecam" (and "facecam_offset"
-                in seconds if the two files didn't start together)
-Before making the reel, check that every line was found:
-     .venv\\Scripts\\python cli.py raw-check C:\\Videos\\take1.mp4 <script id>
-A line that isn't found is left out of the reel, and the log says which. Needs the speech engine
-(requirements-raw.txt). The first check of a recording takes a minute; after that it is cached."""),
+    ("Your recording  (raw footage)", """Record yourself reading the script, line by line. Fluffed a line? Just say it again: the last take is kept.
+1.  New reel page: write or import the script, then switch Faceless → Raw footage at the top.
+2.  Look → Your recording → Choose your file, and pick a layout:
+       My voice   only your voice (phone or PC mic is fine); clips play under it, as in faceless reels
+       Me         you on camera, filling the frame
+       Screen + face   a screen recording with a small webcam box, on a blurred background
+       Split      screen on top, a separate face cam file below (Face cam offset fixes files that
+                  didn't start together)
+3.  ReelBot listens to the recording (a minute or two the first time) and each frame shows "take found",
+     "take 2 of 3" or ⚠ not found. Click a frame to see what was heard, switch takes, and move its
+     Start / End by 0.1 s. Preview plays that part.
+4.  Make reel. A line marked ⚠ is left out; ReelBot asks first.
+Needs the speech engine (requirements-raw.txt). In a JSON script the same settings are style keys:
+mode "raw", recording, layout (voice/me/screen/split), facecam, facecam_offset."""),
 
     ("Let an AI make many reels  (Antigravity, Claude Code)", """\
 Open this ReelBot folder in Antigravity or Claude Code and ask, for example:

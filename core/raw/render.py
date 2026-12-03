@@ -7,6 +7,7 @@ import os
 
 from core import ff
 from core.raw.cache import words_for
+from core.raw.transcribe import has_audio
 from core.raw.match import caption_words, find_takes, pick, span
 
 W, H = 1080, 1920
@@ -52,6 +53,9 @@ def make_raw(script: dict, cfg: dict, work: str, log) -> tuple:
     facecam = cfg.get("facecam") or ""
     has_cam = bool(facecam) and os.path.exists(facecam)
     vf = None if layout == "voice" else video_filter(layout, has_cam, int(cfg.get("fps", 30)))
+    if vf and not has_audio(recording, "v"):
+        raise RuntimeError("This recording has no picture (audio only). Choose the My voice layout, or pick the "
+                           "video file.")
     heard = words_for(recording)
     parts = [script["hook"], *script.get("lines", []), *([script["cta"]] if script.get("cta") else [])]
 

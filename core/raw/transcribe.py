@@ -157,12 +157,13 @@ def _default_factory(compute_type: str) -> Callable[[str, str], Any]:
     return load
 
 
-def has_audio(path: str) -> bool:
+def has_audio(path: str, kind: str = "a") -> bool:
+    """Whether the file has an audio stream (kind "a") or a picture (kind "v")."""
     probe = ff.find("ffprobe")
     if not probe:
         raise RuntimeError("ffprobe not found (comes with FFmpeg).")
-    r = subprocess.run([probe, "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0",
-                        path], capture_output=True, text=True, creationflags=_NO_WINDOW)
+    r = subprocess.run([probe, "-v", "error", "-select_streams", kind, "-show_entries", "stream=index", "-of",
+                        "csv=p=0", path], capture_output=True, text=True, creationflags=_NO_WINDOW)
     return bool(r.stdout.strip())
 
 
