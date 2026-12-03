@@ -21,7 +21,8 @@ STYLE_KEYS = ["font", "caption_size", "caption_color", "highlight_color", "capti
               "tts_engine", "voice", "voice_rate", "music", "music_volume",
               "visual_source", "backgrounds", "bg_starts", "zooms",
               "zoom_amts", "pauses", "rates", "cap_hide", "cap_ys", "caption_outline", "caption_box",
-              "show_watermark", "fits", "clip_fit"]
+              "show_watermark", "fits", "clip_fit",
+              "mode", "recording", "facecam", "facecam_offset", "layout", "raw_takes"]
 
 POSITIONS = {"Top": 620, "Middle": 960, "Bottom": 1300}
 

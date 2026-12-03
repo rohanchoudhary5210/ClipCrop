@@ -86,3 +86,22 @@ def test_misheard_first_word_is_taken_in():
     assert (take.first, take.start) == (1, 1.3)
     far = [Word("hai", 0.0, 0.4), Word("NCP", 0.6, 0.9)] + words[2:]
     assert find_takes("MCP ek standard plug hai", far)[0].first == 2  # more than a second away: not taken in
+
+
+def test_captions_use_script_spelling():
+    from core.raw.match import caption_words
+
+    words = [Word("NCP", 1.0, 1.4), Word("ek", 1.5, 1.7), Word("standerd", 1.8, 2.2), Word("plug", 2.3, 2.6)]
+    take = find_takes("MCP ek standard plug", words)[0]
+    got = caption_words("MCP ek standard plug", take, words)
+    assert got == [Word("MCP", 1.0, 1.4), Word("ek", 1.5, 1.7), Word("standard", 1.8, 2.2), Word("plug", 2.3, 2.6)]
+
+
+def test_unheard_script_words_share_the_gap():
+    from core.raw.match import caption_words
+
+    words = [Word("one", 0.0, 0.4), Word("four", 1.0, 1.4)]
+    take = Take(0, 1, 0.0, 1.4, 0.5)
+    got = caption_words("one two three four", take, words)
+    assert [w.text for w in got] == ["one", "two", "three", "four"]
+    assert (got[1].start, got[2].end) == (0.4, 1.0) and got[1].end == got[2].start == 0.7

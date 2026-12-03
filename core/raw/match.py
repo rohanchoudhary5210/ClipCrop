@@ -130,3 +130,28 @@ def span(take: Take, words: list[Word], nudge_in: float = 0.0, nudge_out: float 
     if end <= start:  # nudged past each other: fall back to the bare words
         return take.start, take.end
     return round(start, 3), round(end, 3)
+
+
+def caption_words(line: str, take: Take, words: list[Word]) -> list[Word]:
+    """The script's own words, timed by what Whisper heard. A script word Whisper misheard takes the time of the
+    misheard word in the same place; words not heard at all share the gap around them evenly."""
+    toks = line.split()
+    heard = words[take.first:take.last + 1]
+    pairs = _lcs(["".join(normalize(t)) for t in toks], [_word_key(w) for w in heard])
+    times: list[tuple[float, float] | None] = [None] * len(toks)
+    for i, j in pairs:
+        times[i] = (heard[j].start, heard[j].end)
+    for (i0, j0), (i1, j1) in zip([(-1, -1), *pairs], [*pairs, (len(toks), len(heard))]):
+        gap = range(i0 + 1, i1)
+        if not gap:
+            continue
+        if len(gap) == j1 - j0 - 1:  # as many unmatched heard words: they are these script words, misheard
+            for i, j in zip(gap, range(j0 + 1, j1)):
+                times[i] = (heard[j].start, heard[j].end)
+            continue
+        lo = heard[j0].end if j0 >= 0 else take.start
+        hi = heard[j1].start if j1 < len(heard) else take.end
+        step = (hi - lo) / len(gap)
+        for k, i in enumerate(gap):
+            times[i] = (round(lo + step * k, 3), round(lo + step * (k + 1), 3))
+    return [Word(t, *span) for t, span in zip(toks, times)]

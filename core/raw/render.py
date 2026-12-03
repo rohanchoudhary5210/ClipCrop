@@ -1,0 +1,104 @@
+"""Turn a recording of the script into the reel's voice track (and, except for My voice, its video).
+
+Returns the same pieces tts.make_voice gives faceless reels, so captions, music and encoding stay shared.
+"""
+
+import os
+
+from core import ff
+from core.raw.cache import words_for
+from core.raw.match import caption_words, find_takes, pick, span
+
+W, H = 1080, 1920
+TOP = 1152  # split layout: the screen gets the top 60%, the face cam the bottom 768 px
+LAYOUTS = ("voice", "split", "screen", "me")
+NOT_FOUND = "No script line was found in the recording. Check that you read this script."
+
+
+def video_filter(layout: str, has_facecam: bool, fps: int = 30) -> str:
+    """filter_complex producing [v] at 1080x1920. Input 0 is the recording, input 1 the face cam (split)."""
+    tail = f"setsar=1,fps={fps},format=yuv420p[v]"
+    fit_blur = ("split[a][b];[a]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},boxblur=40:4,"
+                "eq=brightness=-0.12[bg];[b]scale={w}:{h}:force_original_aspect_ratio=decrease[fg];"
+                "[bg][fg]overlay=(W-w)/2:(H-h)/2")
+    if layout == "me":
+        return f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},{tail}"
+    if layout == "screen":
+        return "[0:v]" + fit_blur.format(w=W, h=H) + "," + tail
+    if layout == "split":
+        if not has_facecam:
+            raise RuntimeError("The Split layout needs a face cam file. Pick one, or choose Screen + face.")
+        bottom = H - TOP
+        # the screen stays whole (fitted on a blurred copy) so its text is readable; the face cam fills its box
+        # and holds its last frame if it is shorter than the recording
+        return ("[0:v]" + fit_blur.format(w=W, h=TOP) + "[top];"
+                f"[1:v]scale={W}:{bottom}:force_original_aspect_ratio=increase,crop={W}:{bottom},"
+                "tpad=stop_mode=clone:stop=-1[bot];[top][bot]vstack," + tail)
+    raise ValueError(f"Unknown layout: {layout}")
+
+
+def _choice(cfg: dict, i: int) -> dict:
+    takes = cfg.get("raw_takes") or []
+    got = takes[i] if i < len(takes) and isinstance(takes[i], dict) else {}
+    return {"take": got.get("take"), "in": float(got.get("in") or 0), "out": float(got.get("out") or 0)}
+
+
+def make_raw(script: dict, cfg: dict, work: str, log) -> tuple:
+    """(voice_wav, seg_times, words, base_mp4 or None, kept part indices)."""
+    recording = cfg.get("recording") or ""
+    if not os.path.exists(recording):
+        raise RuntimeError("Pick the recording of this script first.")
+    layout = cfg.get("layout") or "voice"
+    facecam = cfg.get("facecam") or ""
+    has_cam = bool(facecam) and os.path.exists(facecam)
+    vf = None if layout == "voice" else video_filter(layout, has_cam, int(cfg.get("fps", 30)))
+    heard = words_for(recording)
+    parts = [script["hook"], *script.get("lines", []), *([script["cta"]] if script.get("cta") else [])]
+
+    pieces, kept = [], []
+    for i, part in enumerate(parts):
+        c = _choice(cfg, i)
+        take = pick(find_takes(part, heard), c["take"])
+        if take is None:
+            log(f"  ⚠ not found in the recording, left out: {part}")
+            continue
+        pieces.append((i, part, take, *span(take, heard, c["in"], c["out"])))
+        kept.append(i)
+    if not pieces:
+        raise RuntimeError(NOT_FOUND)
+
+    enc = ff.pick_encoder(cfg.get("encoder", "auto"))
+    q = cfg.get("quality", "best")
+    cam_len = ff.duration(facecam) if vf and layout == "split" else 0.0
+    offset = float(cfg.get("facecam_offset") or 0)
+    seg_times, words, t = [], [], 0.0
+    for n, (i, part, take, start, end) in enumerate(pieces):
+        dur = end - start
+        args = ["-ss", f"{start:.3f}", "-t", f"{dur:.3f}", "-i", recording]
+        if vf and layout == "split":
+            cam_at = min(max(start + offset, 0.0), max(cam_len - 0.1, 0.0))  # past its end: hold the last frame
+            args += ["-ss", f"{cam_at:.3f}", "-i", facecam]
+        if vf:  # audio and video of a piece come from one input with the same timestamps, so they stay in sync
+            args += ["-filter_complex", vf, "-map", "[v]", "-t", f"{dur:.3f}"] \
+                + ff.video_codec_args(enc, final=False, q=q) + [f"v{n}.mp4"]
+        args += ["-map", "0:a:0", "-ac", "1", "-ar", "44100", "-t", f"{dur:.3f}", f"part{n}.wav"]
+        ff.run(args, cwd=work)
+        length = ff.duration(os.path.join(work, f"part{n}.wav"))
+        seg = len(seg_times)
+        for w in caption_words(part, take, heard):
+            ws, we = max(w.start - start, 0.0), min(w.end - start, length)
+            if we > ws:
+                words.append({"text": w.text, "start": t + ws, "end": t + we, "seg": seg})
+        seg_times.append((t, t + length))
+        t += length
+
+    def join(name, pattern):
+        with open(os.path.join(work, name + ".txt"), "w", encoding="utf-8") as f:
+            f.writelines(f"file '{pattern.format(n)}'\n" for n in range(len(pieces)))
+        out = name + os.path.splitext(pattern)[1]
+        ff.run(["-f", "concat", "-safe", "0", "-i", name + ".txt", "-c", "copy", out], cwd=work)
+        return os.path.join(work, out)
+
+    voice = join("voice", "part{}.wav")
+    base = join("base", "v{}.mp4") if vf else None
+    return voice, seg_times, words, base, kept

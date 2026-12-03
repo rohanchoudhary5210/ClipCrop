@@ -180,9 +180,9 @@ def test_span_pads_but_never_crosses_neighbours():
 **Interfaces:**
 - Consumes: `words_for`, `match_script`, `pick`, `span`, `NoSpeech`.
 - Produces:
-  - `LAYOUTS = ("split", "screen", "me")`
+  - `LAYOUTS = ("voice", "split", "screen", "me")`. "voice" (My voice) cuts only audio; the visuals come from faceless mode's `visuals.pick` for the kept parts.
   - `video_filter(layout: str, has_facecam: bool) -> str`: an FFmpeg `filter_complex` that outputs `[v]` at 1080×1920. Input 0 is the recording, and input 1 is the face cam for split.
-  - `make_raw(script: dict, cfg: dict, work: str, log) -> tuple[str, list[tuple[float, float]], list[dict], str]`: returns `(voice_wav, seg_times, words, base_mp4)`. Words use ReelMaker's shape: `{"text", "start", "end", "seg"}`.
+  - `make_raw(script: dict, cfg: dict, work: str, log) -> tuple[str, list[tuple[float, float]], list[dict], str | None, list[int]]`: returns `(voice_wav, seg_times, words, base_mp4, kept)`. `base_mp4` is None for "voice". `kept` lists the part indices that were found, so per-part settings and backgrounds stay with their part. Words use ReelMaker's shape: `{"text", "start", "end", "seg"}`.
   - The style shape: `raw_takes[i] = {"take": int | None, "in": float, "out": float}`. A missing entry means `{"take": None, "in": 0, "out": 0}`.
 
 - [ ] **Step 1:** Write these tests, using `tests/media.make_clip` and a fake `words_for` via monkeypatch:

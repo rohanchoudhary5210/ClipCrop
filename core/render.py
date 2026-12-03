@@ -66,7 +66,8 @@ def _pick_music(cfg, log):
     return random.choice(music) if music else None
 
 
-PER_PART = ("backgrounds", "bg_starts", "zooms", "pauses", "rates", "zoom_amts", "cap_ys", "cap_hide", "fits")
+PER_PART = ("backgrounds", "bg_starts", "zooms", "pauses", "rates", "zoom_amts", "cap_ys", "cap_hide", "fits",
+            "raw_takes")
 
 
 def make_preview(script, idx, cfg, secrets, log=print):
@@ -96,24 +97,36 @@ def make_reel(script, cfg, secrets, log=print, out_dir=None, record=True):
     os.makedirs(work)
     enc = ff.pick_encoder(cfg.get("encoder", "auto"))
 
-    log(f"[{sid}] voice ({cfg.get('tts_engine')})...")
-    voice, seg_times, words = tts.make_voice(segments, work, cfg, paths.BASE)
+    base = None
+    if cfg.get("mode") == "raw":  # your recording is the voice (and, except for My voice, the video)
+        from .raw import render as raw_render
+
+        log(f"[{sid}] your recording ({cfg.get('layout') or 'voice'})...")
+        voice, seg_times, words, base, kept = raw_render.make_raw(script, cfg, work, log)
+        segments = [segments[i] for i in kept]
+        for k in PER_PART:  # per-part settings follow their part when a line wasn't found
+            if isinstance(cfg.get(k), list):
+                cfg[k] = [cfg[k][i] if i < len(cfg[k]) else None for i in kept]
+    else:
+        log(f"[{sid}] voice ({cfg.get('tts_engine')})...")
+        voice, seg_times, words = tts.make_voice(segments, work, cfg, paths.BASE)
     total = ff.duration(voice)
     if total > 89:
         log(f"  warning: reel is {total:.0f}s (Facebook reels max 90s). Shorten the script.")
 
-    log(f"[{sid}] visuals ({cfg.get('visual_source')})...")
-    vis = visuals.pick(len(segments), script.get("keywords"), cfg, secrets, log, files=cfg.get("backgrounds"),
-                       starts=cfg.get("bg_starts"))
+    if base is None:
+        log(f"[{sid}] visuals ({cfg.get('visual_source')})...")
+        vis = visuals.pick(len(segments), script.get("keywords"), cfg, secrets, log, files=cfg.get("backgrounds"),
+                           starts=cfg.get("bg_starts"))
 
-    log(f"[{sid}] cutting {len(segments)} segments (encoder: {enc}, quality: {cfg.get('quality', 'best')})...")
-    listfile = os.path.join(work, "video.txt")
-    with open(listfile, "w", encoding="utf-8") as f:
-        for i, ((s, e), v) in enumerate(zip(seg_times, vis)):
-            out = os.path.join(work, f"v{i}.mp4")
-            _segment_clip(v, e - s, i, out, cfg, enc)
-            f.write(f"file 'v{i}.mp4'\n")
-    ff.run(["-f", "concat", "-safe", "0", "-i", "video.txt", "-c", "copy", "base.mp4"], cwd=work)
+        log(f"[{sid}] cutting {len(segments)} segments (encoder: {enc}, quality: {cfg.get('quality', 'best')})...")
+        listfile = os.path.join(work, "video.txt")
+        with open(listfile, "w", encoding="utf-8") as f:
+            for i, ((s, e), v) in enumerate(zip(seg_times, vis)):
+                out = os.path.join(work, f"v{i}.mp4")
+                _segment_clip(v, e - s, i, out, cfg, enc)
+                f.write(f"file 'v{i}.mp4'\n")
+        ff.run(["-f", "concat", "-safe", "0", "-i", "video.txt", "-c", "copy", "base.mp4"], cwd=work)
 
     log(f"[{sid}] captions + music...")
     captions.build(words, seg_times, script["hook"], total, cfg, os.path.join(work, "subs.ass"))

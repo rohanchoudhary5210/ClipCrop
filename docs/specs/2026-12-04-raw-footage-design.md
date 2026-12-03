@@ -12,6 +12,7 @@ Rohan wants one simple app that removes editing work. ReelMaker already makes fa
   - **Split:** the screen on top (about 60%), and a separate webcam file on the bottom (about 40%).
   - **Screen + face:** the recording as is (screen with a small webcam box), scaled to the width, on a blurred background.
   - **Me:** a talking-head recording that fills the frame (cropped to 9:16).
+  - **My voice (added 2026-12-04):** an audio-only recording (phone or PC mic). Your voice replaces the AI voice, and each line gets a stock clip or one of your clips, as in faceless mode.
 - Works offline. With no CUDA libraries, transcription falls back to the CPU (the fix already made in ClipCrop).
 
 ## Non-goals
