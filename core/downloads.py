@@ -1,7 +1,10 @@
 """Things ReelBot can download when needed: FFmpeg (required), Piper offline voice engine, extra voices."""
+import importlib.util
 import os
 import shutil
 import socket
+import subprocess
+import sys
 import zipfile
 
 import requests
@@ -46,7 +49,11 @@ COMPONENTS = [
 ] + [{"id": "voice:" + k, "name": v[0], "size": "≈ 63 MB", "needs": "piper",
       "group": "Hindi voices (offline)" if v[1] == "hi" else "English voices (offline)",
       "desc": v[2] + (" - used automatically for Hindi scripts" if v[1] == "hi" else "")}
-     for k, v in VOICES.items() if k != "en_US-ryan-medium"]
+     for k, v in VOICES.items() if k != "en_US-ryan-medium"] + [
+    {"id": "raw", "name": "Raw footage (speech engine + model)", "size": "≈ 1.7 GB", "group": "Raw footage",
+     "desc": "Lets ReelBot find each script line in your own recording (New reel → Raw footage).",
+     "unavailable": "Needs ReelBot.bat" if getattr(sys, "frozen", False) else ""},
+]
 
 
 def online(host="github.com", timeout=4):
@@ -69,6 +76,9 @@ def installed(cid):
             voice_path("en_US-ryan-medium"))
     if cid.startswith("voice:"):
         return os.path.exists(voice_path(cid[6:])) and os.path.exists(voice_path(cid[6:]) + ".json")
+    if cid == "raw":
+        importlib.invalidate_caches()  # see a package pip installed while ReelBot was running
+        return importlib.util.find_spec("faster_whisper") is not None
     return False
 
 
@@ -159,6 +169,8 @@ def install(cid, progress=lambda f, t: None):
         _voice("en_US-ryan-medium", progress, (0.27, 1.0))
     elif cid.startswith("voice:"):
         _voice(cid[6:], progress, (0, 1.0))
+    elif cid == "raw":
+        _install_raw(progress)
     else:
         raise ValueError(cid)
     progress(1.0, "Done")
@@ -169,3 +181,24 @@ def _voice(name, progress, part):
     url = f"{VOICES_URL}/{lang.split('_')[0]}/{lang}/{name.split('-')[1]}/{name.split('-')[2]}/{name}"
     _download(url + ".onnx.json", voice_path(name) + ".json", lambda f, t: None, "")
     _download(url + ".onnx", voice_path(name), progress, f"Downloading voice {VOICES.get(name, (name,))[0]}", part)
+
+
+def _install_raw(progress):
+    """pip-install the speech engine into ReelBot's own Python, then load the model once so it downloads."""
+    if getattr(sys, "frozen", False):
+        raise RuntimeError("Raw footage needs the ReelBot.bat version of ReelBot (the .exe can't add Python packages).")
+    from .raw.transcribe import DEFAULT_MODEL
+
+    no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    steps = [
+        (0.02, "Installing the speech engine…",
+         [sys.executable, "-m", "pip", "install", "-r", os.path.join(paths.BASE, "requirements-raw.txt")]),
+        (0.4, "Downloading the speech model (≈ 1.6 GB). This can take a while…",
+         [sys.executable, "-c", "from faster_whisper import WhisperModel; "
+                                f"WhisperModel({DEFAULT_MODEL!r}, device='cpu', compute_type='int8')"]),
+    ]
+    for frac, text, cmd in steps:
+        progress(frac, text)
+        r = subprocess.run(cmd, capture_output=True, text=True, creationflags=no_window)
+        if r.returncode != 0:
+            raise RuntimeError((r.stderr or r.stdout or "failed").strip()[-600:])

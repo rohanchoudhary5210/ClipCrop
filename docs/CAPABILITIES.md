@@ -20,13 +20,15 @@
 | Facebook auto-post | Publish now, or schedule across your chosen times (e.g. 13:00 and 19:30 IST) |
 | Full automation | `ReelBot.bat auto` + Windows Task Scheduler |
 | Prompt builder | Generates the exact prompt to paste into Claude/ChatGPT |
+| Your own recording (Raw footage) | Finds each script line in your recording and keeps the last take. Layouts: My voice (your voice over clips), Me, Screen + face, Split. Captions use your script's spelling. Needs the Raw footage download (≈ 1.7 GB, `ReelBot.bat` version only). |
+| AI agents make batches | Antigravity or Claude Code, opened in this folder, follow `AGENTS.md`: write the scripts, import them and make the reels |
 
 ## ❌ What it does NOT do
 
 - It does **not write scripts by itself**. You paste in a reply from Claude/ChatGPT, or write the scripts by hand. No AI API key is built in.
 - It does **not generate AI images or AI video** (no Stable Diffusion, Runway or similar). It only uses stock clips and your own clips.
 - It does **not auto-post to Instagram, YouTube or TikTok**. Only Facebook Pages are supported; upload to the others manually.
-- No voice cloning (your own voice). You can record yourself, but the bot won't use that recording as the voiceover.
+- No voice cloning. To use your own voice, record it (Raw footage mode); the bot can't imitate it.
 - No automatic music selection or copyright check. You supply royalty-free music.
 
 ---
@@ -44,6 +46,7 @@
 | Your own clips (`mine`) / `color` | ❌ Offline | |
 | Writing scripts (Claude/ChatGPT) | ✅ Needs internet | Done in your browser |
 | Facebook upload/schedule | ✅ Needs internet + page token | |
+| Raw footage (reading your recording) | ❌ Offline | After the one-time download. Runs on the GPU, or the CPU if CUDA is missing |
 
 **Fully offline setup:** voice `piper` + visuals `mine` (or `color`) + your own music. No internet is needed at all.
 

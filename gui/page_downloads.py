@@ -58,7 +58,13 @@ class Row:
         ok = downloads.installed(self.cid)
         for w in (self.btn, self.done_lbl) + ((self.use,) if self.use else ()):
             w.pack_forget()
-        if ok:
+        self.done_lbl.configure(text="Installed", fg=C["green"])
+        if not ok and self.comp.get("unavailable"):  # e.g. raw footage in the .exe: can't pip-install there
+            self.icon.configure(text=ICONS["download"], bg=C["card2"], fg=C["muted"])
+            self.act.configure(height=36)
+            self.done_lbl.configure(text=self.comp["unavailable"], fg=C["muted"])
+            self.done_lbl.pack(side="top", anchor="e")
+        elif ok:
             self.icon.configure(text=ICONS["check"], bg=C["card2"], fg=C["green"])
             self.act.configure(height=64 if self.use else 36)
             self.done_lbl.pack(side="top", anchor="e")

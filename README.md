@@ -86,6 +86,22 @@ Windows **Task Scheduler** → Create Basic Task → weekly → action: start `R
 It makes all new scripts and schedules them. The log is written to `autorun.log`.
 Command line: `python cli.py make | upload | all | list | import file.json`
 
+## Raw footage: your own voice or video
+
+Record yourself, and ReelBot cuts it into a reel: it finds each script line, keeps your best take, and adds captions and music.
+
+1. **Install once:** Downloads page → **Raw footage (speech engine + model)**, about 1.7 GB. It only works in the `ReelBot.bat` version, not the `.exe`.
+2. **Record** yourself reading the script, line by line. If you fluff a line, just say it again: the last take is used.
+   - In OBS, check that the **mic is on**. A silent recording can't be used.
+   - For **Split**, record the webcam as its own file, next to the screen recording.
+   - For **My voice**, a phone voice memo is fine.
+3. **New reel** → write or import the script → switch **Faceless → Raw footage**.
+4. **Look → Your recording → Choose** your file, then pick a layout: **My voice**, **Me**, **Screen + face** or **Split**.
+5. **Check the frames.** Each one says *take found*, *take 2 of 3* or **⚠ not found**. Click a frame to switch takes or move its start or end by 0.1 s, and **Preview** to hear it.
+6. **Make reel.** A line marked ⚠ is left out, and ReelBot asks first.
+
+To check a recording from the command line: `.venv\Scripts\python cli.py raw-check <recording> <script id>`.
+
 ## 7. Tips
 
 - Keep reels 20–35 seconds. Retention matters more than length.
