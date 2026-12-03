@@ -1,0 +1,1 @@
+"""ReelBot desktop interface (Tkinter)."""

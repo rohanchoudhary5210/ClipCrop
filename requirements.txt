@@ -1,0 +1,5 @@
+requests
+pyyaml
+edge-tts
+sv-ttk
+pyttsx3; sys_platform == "win32"

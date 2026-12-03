@@ -1,0 +1,31 @@
+ReelBot - makes Instagram / Facebook / YouTube Shorts reels
+==============================================================
+
+FIRST TIME (needs internet, about 2-5 minutes)
+  1. Unzip this folder somewhere, e.g.  D:\ReelBot
+     (don't run anything from inside the zip)
+  2. Double-click  "Setup - run this first.bat"
+     It downloads the video engine (FFmpeg, ~115 MB) and shows the progress,
+     makes a desktop shortcut, then starts ReelBot.
+
+EVERY TIME AFTER THAT
+  Double-click  ReelBot  on your desktop (or ReelBot.exe in this folder).
+
+OPTIONAL EXTRAS
+  In ReelBot, click  "Downloads"  in the left menu:
+  offline voice engine, extra English voices, offline Hindi voices.
+  Click the download button next to one. (If you're offline, ReelBot tells you.)
+
+IF WINDOWS WARNS "Windows protected your PC"
+  Click  "More info"  then  "Run anyway".  (ReelBot isn't signed by a big company.)
+
+FOLDERS (created the first time ReelBot starts)
+  output\   your finished reels + a .txt caption for each
+  music\    put royalty-free background music here (mp3)
+  clips\    your own video clips and photos
+  fonts\    extra fonts (or use the "+ Font" button in the app)
+  You can move any of these anywhere: ReelBot -> Settings -> Folders.
+  data\ and tools\ are ReelBot's own files - no need to touch them.
+
+HELP
+  docs\MANUAL_GUIDE.md, docs\TEST_SCRIPTS.txt (a quick test), and the Help page inside the app.

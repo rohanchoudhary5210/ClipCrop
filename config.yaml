@@ -1,0 +1,36 @@
+page_name: '@YourPage'
+tts_engine: piper
+piper_exe: tools/piper/piper.exe
+piper_model: tools/piper/en_US-ryan-medium.onnx
+piper_model_hi: tools/piper/hi_IN-pratham-medium.onnx
+voice: en-US-GuyNeural
+voice_hi: hi-IN-MadhurNeural
+font_hi: Nirmala UI
+voice_rate: +8%
+visual_source: mixed
+music_volume: 0.12
+font: Arial Black
+caption_words_per_chunk: 3
+caption_uppercase: true
+caption_size: 90
+caption_color: FFFFFF
+highlight_color: FFE600
+caption_y: 1250
+show_hook_text: true
+show_watermark: true
+zoom_amount: 0.08
+encoder: auto
+quality: best
+fps: 30
+upload:
+  mode: manual
+  post_times:
+  - '13:00'
+  - '19:30'
+  timezone_offset: +05:30
+  graph_version: v21.0
+folders:
+  output: ''
+  music: ''
+  clips: ''
+  fonts: ''

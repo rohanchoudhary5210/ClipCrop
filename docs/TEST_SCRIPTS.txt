@@ -1,0 +1,74 @@
+=====================================================================
+ ReelBot - TEST FILE for audio + video
+=====================================================================
+
+HOW TO USE
+ 1. Open ReelBot (desktop icon or ReelBot.bat).
+ 2. Reels tab -> "+ Paste scripts".
+ 3. Copy EVERYTHING between the two lines of ##### below, paste, click Import.
+    (Or click "Load .json file..." and choose this file - extra text is ignored.)
+ 4. Click "Make all new". Wait ~20-40 seconds per reel.
+ 5. Click a reel -> "Play reel". Videos are in the output folder.
+
+WHAT EACH TEST CHECKS
+ #1  English voice, captions, hook title, music, background clips
+ #2  Short and fast - quickest check that everything works (~10 sec)
+ #3  Hindi voice  -> first set Settings > Voice = hi-IN-MadhurNeural
+                     (or hi-IN-SwaraNeural for a female voice), then Make.
+                     Tip: Hindi captions need a Hindi font: set Font = Nirmala UI
+ #4  Numbers + longer reel (~30 sec) - checks timing of captions
+
+#####################################################################
+[
+  {
+    "hook": "Test one. Can you hear this voice clearly?",
+    "lines": [
+      "This is a test reel made by ReelBot.",
+      "Every word should light up in yellow as I speak.",
+      "The background should slowly zoom and change on each line.",
+      "Soft music should play under my voice."
+    ],
+    "cta": "If you can see and hear this, everything works",
+    "keywords": ["city night", "technology", "nature"],
+    "caption": "ReelBot test one #test"
+  },
+  {
+    "hook": "Quick test",
+    "lines": ["One. Two. Three.", "Audio and video are working."],
+    "cta": "Done",
+    "keywords": ["abstract"],
+    "caption": "ReelBot quick test #test"
+  },
+  {
+    "hook": "यह एक हिंदी टेस्ट वीडियो है",
+    "lines": [
+      "क्या आप मेरी आवाज़ साफ़ सुन सकते हैं?",
+      "हर शब्द बोलते समय पीले रंग में चमकना चाहिए।",
+      "अगर सब ठीक है, तो बॉट तैयार है।"
+    ],
+    "cta": "ऐसे ही और वीडियो के लिए फॉलो करें",
+    "keywords": ["india", "city", "sunset"],
+    "caption": "ReelBot Hindi test #hindi #test"
+  },
+  {
+    "hook": "Five numbers to test caption timing",
+    "lines": [
+      "Number one. The year is twenty twenty six.",
+      "Number two. A reel should be twenty to thirty five seconds long.",
+      "Number three. Ninety seconds is the Facebook limit.",
+      "Number four. Post two times a day, at one and seven thirty.",
+      "Number five. Always use your own clips sometimes."
+    ],
+    "cta": "Follow for more tips like these",
+    "keywords": ["calendar", "smartphone", "office"],
+    "caption": "Caption timing test #test #reels"
+  }
+]
+#####################################################################
+
+VOICE-ONLY TEST (no video)
+ Settings -> pick a Voice engine -> "Test voice" button.
+   edge  = best voice, needs internet
+   piper = offline voice
+   sapi  = offline Windows voice (robotic)
+ If you hear the sample, audio works.

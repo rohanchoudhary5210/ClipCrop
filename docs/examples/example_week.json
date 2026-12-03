@@ -1,0 +1,4 @@
+[
+  {"hook": "Three Godot tricks that save hours", "lines": ["One. Use scene inheritance for every enemy type.", "Two. Signals beat get_node calls for clean code.", "Three. Autoloads keep your game state in one place."], "cta": "Follow for daily game dev tips", "keywords": ["coding", "computer screen", "video game"], "caption": "Save this for your next project #godot #gamedev #indiedev"},
+  {"hook": "Your phone can run this AI completely offline", "lines": ["Small language models now fit in four gigabytes.", "They answer questions without any internet.", "Your data never leaves the device."], "cta": "Follow for more tech you can actually use", "keywords": ["smartphone", "technology", "artificial intelligence"], "caption": "Offline AI is here #tech #ai"}
+]

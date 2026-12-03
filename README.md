@@ -1,0 +1,102 @@
+# ReelBot
+
+Turns weekly scripts (written by Claude or ChatGPT) into finished 9:16 reels with a voiceover, clips, word-by-word captions and music. It can also upload or schedule them on your Facebook Page.
+Everything runs on your laptop. FFmpeg uses the GTX 1650's GPU encoder (NVENC) when it's available.
+
+## 1. One-time setup (Windows)
+
+1. Unzip this folder somewhere, e.g. `D:\ReelBot`.
+2. Double-click **ReelBot.bat**. This is the only file you need. The first time, it installs everything automatically, then opens the app:
+   - Python 3.12 (if missing) and FFmpeg, using winget
+   - the bot's Python packages (in a private `.venv` folder)
+   - the offline **Piper** voice (about 80 MB)
+   - a **ReelBot** shortcut on your desktop
+3. After that, double-click the desktop shortcut (or ReelBot.bat again). It opens straight away.
+4. Go to **Settings → Check setup** and fix anything marked ✖.
+
+If it says Python was just installed, close it and double-click ReelBot.bat again.
+If FFmpeg was just installed but the app can't find it, restart the PC once.
+
+### Extra options (run from a command prompt in this folder)
+| Command | What it does |
+|---|---|
+| `ReelBot.bat debug` | opens the app with a console that shows errors (also saved to `error.log`) |
+| `ReelBot.bat make` | makes all new reels without opening the app |
+| `ReelBot.bat auto` | makes and uploads/schedules everything (for Task Scheduler; log: `autorun.log`) |
+| `ReelBot.bat share` | creates **ReelBot_Share.zip** (small): the other person unzips it and double-clicks ReelBot.bat |
+| `ReelBot.bat release` | creates **ReelBot.zip** (~18 MB) to share: `ReelBot.exe` + `Setup - run this first.bat` (downloads FFmpeg with a progress bar). Offline voices are on the app's **Downloads** page |
+| `ReelBot.bat setup` | re-checks and reinstalls anything missing |
+
+Your `secrets.yaml` (keys and tokens) is never put in either zip, and the release zip uses default settings, not yours.
+
+**Downloads page (in the app):** FFmpeg (required), the offline voice engine, extra English voices and offline Hindi voices. Click ⬇ to download; if you're offline, ReelBot shows a "No internet" message.
+
+## 2. Folders
+
+| Folder | What it's for | Can be moved? |
+|---|---|---|
+| `output\` | finished reels, each with a `.txt` file holding its caption | ✅ Settings → Folders (or "Saves to … Change" on Create / Batch) |
+| `music\` | royalty-free background tracks (mp3/wav). One is picked at random per reel | ✅ Settings → Folders |
+| `clips\` | your own clips and photos (mp4/jpg/png), used when a reel has no files of its own | ✅ Settings → Folders |
+| `fonts\` | extra .ttf/.otf fonts (the **＋ Font** button copies fonts here) | ✅ Settings → Folders |
+| `data\` | your script list and reel status | – |
+| `tools\` | downloaded engines: FFmpeg and the offline voices (Downloads page) | – |
+| `docs\` | guides, `TEST_SCRIPTS.txt`, example scripts | – |
+| `releases\` | zips made by `ReelBot.bat share` / `release` | – |
+
+Temporary files (work, thumbnails, stock-clip cache) are kept in `%LOCALAPPDATA%\ReelBot`, not in this folder.
+**Settings → Folders → Clear temporary files** frees that space.
+
+## 3. Weekly routine (about 15 min)
+
+1. **Weekly prompt** tab → **Copy prompt**, set your niche, then paste it into Claude or ChatGPT.
+2. Copy the whole reply → **Scripts & Reels → Paste scripts → Import**.
+3. **Make all new**. Each reel takes about 1–2 minutes.
+4. Select a reel → **Play reel** to check it. Edit the text on the right → **Save** → **Make selected** to redo it.
+5. Upload:
+   - **manual** mode (default): schedule the files from `output\` in Meta Business Suite.
+   - **schedule** mode: **Upload / schedule made** spreads the reels across your post times (e.g. 13:00 and 19:30 daily).
+
+## 4. Settings explained
+
+- **Voice engine**
+  - `edge`: best voice, free, needs internet. Exact word timing for captions.
+  - `piper`: fully offline. ReelBot.bat downloads it with the `en_US-ryan-medium` voice. For other voices, put the `.onnx` + `.onnx.json` files from huggingface.co/rhasspy/piper-voices into `tools\piper\` (or use the Downloads page) and pick them in Settings. Use **Test voice** to hear any voice.
+  - `sapi`: fully offline Windows voice (more robotic).
+  - `silent`: no voice, for testing the look.
+- **Visuals:** `mixed` alternates your clips and Pexels clips, `pexels` uses stock only, `mine` uses your folder only (offline), `color` uses plain backgrounds.
+  Pexels needs a free API key from pexels.com/api. Downloaded clips are cached in `clips\pexels\`.
+- **Encoder:** `auto` uses NVENC on your GPU if possible, otherwise the CPU (libx264).
+
+## 5. Facebook auto-upload (optional)
+
+1. developers.facebook.com → **Create app** (type: Business).
+2. Tools → **Graph API Explorer** → select your app → *User token* → add the permissions
+   `pages_show_list`, `pages_read_engagement`, `pages_manage_posts` → Generate token.
+3. Call `me/accounts` in the Explorer. Copy your page's **id** and **access_token**.
+4. Make the token long-lived: open **Access Token Debugger** → *Extend access token*, then call `me/accounts` again with the extended user token. The page token you get then does not expire.
+5. Paste the page ID and token into **Settings** → **Test Facebook connection**.
+6. Set the upload mode to `schedule` or `publish_now`.
+
+Instagram: post manually, or use Meta Business Suite (it can post the same reel to FB + IG).
+
+## 6. Fully automatic (optional)
+
+Windows **Task Scheduler** → Create Basic Task → weekly → action: start `ReelBot.bat`, arguments: `auto`.
+It makes all new scripts and schedules them. The log is written to `autorun.log`.
+Command line: `python cli.py make | upload | all | list | import file.json`
+
+## 7. Tips
+
+- Keep reels 20–35 seconds. Retention matters more than length.
+- Mix in your own clips or voice regularly so Meta treats the page as original content.
+- Never post the same reel on two pages.
+- `secrets.yaml` holds your keys. Don't share it.
+
+## Troubleshooting
+
+- **FFmpeg not found**: restart the PC after installing, or download it on the app's Downloads page.
+- **Captions in the wrong font**: install the font in Windows, or drop the .ttf into `fonts\` and use its exact name.
+- **NVENC error**: set Encoder to `libx264`.
+- **Edge voice fails**: check your internet, or switch to `piper` or `sapi`.
+- Failed reels show the error in the list. Fix it, then use **Reset status** → **Make selected**.
