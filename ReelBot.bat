@@ -23,6 +23,8 @@ set "CURL=%SystemRoot%\System32\curl.exe"
 if /i "%MODE%"=="share" goto share
 if /i "%MODE%"=="setup" goto setup
 if not exist ".venv\installed.ok" goto setup
+rem a venv copied from another PC has the files but its python cannot start
+.venv\Scripts\python -c "" >nul 2>nul || goto setup
 goto ready
 
 rem ============================================================
@@ -68,7 +70,7 @@ if defined FF (echo        already installed.) else (
 
 echo.
 echo  [3/5] Python packages...
-if exist ".venv\Scripts\python.exe" goto venv_ok
+.venv\Scripts\python -c "" >nul 2>nul && goto venv_ok
 if exist .venv rmdir /s /q .venv
 %PY% -m venv .venv
 if errorlevel 1 (echo  Could not create the Python environment. & pause & exit /b 1)
