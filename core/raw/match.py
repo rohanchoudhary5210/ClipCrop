@@ -8,7 +8,7 @@ import difflib
 import re
 from typing import NamedTuple
 
-from core.raw.transcribe import Word
+from core.raw.transcribe import Word, romanize
 
 PAD = 0.08  # seconds of air kept around a take, so no syllable is clipped
 REACH = 1.0  # when the line's first or last word wasn't heard, the cut may reach this far into the silence
@@ -29,6 +29,7 @@ def _key(token: str) -> str:
 
 
 def normalize(text: str) -> list[str]:
+    text = romanize(text)  # a Devanagari script line is compared with Whisper's romanized words
     text = re.sub(r"(?<=[a-z0-9])-(?=[a-z0-9])", "", text.lower())  # USB-C -> usbc, as Whisper writes it
     return [_key(t) for t in re.findall(r"[a-z0-9]+", text)]
 
@@ -109,7 +110,14 @@ def _edges(words: list[Word], first: int, last: int, head: int, tail: int) -> tu
 
 
 def match_script(parts: list[str], words: list[Word]) -> list[list[Take]]:
-    return [find_takes(part, words) for part in parts]
+    """Takes per part. A short line also "fits" inside a longer line said nearby ("ye kya hai" inside
+    "ye kaam kya karta hai"); a take that overlaps another part's take matching more words is that part's speech."""
+    found = [find_takes(part, words) for part in parts]
+    hits = [[round(t.score * len(normalize(p))) for t in ts] for p, ts in zip(parts, found)]
+    return [[t for k, t in enumerate(ts)
+             if not any(j != i and u.first <= t.last and t.first <= u.last and hits[j][m] > hits[i][k]
+                        for j, us in enumerate(found) for m, u in enumerate(us))]
+            for i, ts in enumerate(found)]
 
 
 def pick(takes: list[Take], choice: int | None) -> Take | None:

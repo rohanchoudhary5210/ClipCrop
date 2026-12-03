@@ -471,14 +471,9 @@ class CreatePage(tk.Frame):
         if not self.raw() or not self.heard:
             self.takes = []
             return
-        from core.raw.match import find_takes
-        if only is not None and len(self.takes) == len(self.parts):
-            idx = [only]
-        else:
-            self.takes, idx = [[] for _ in self.parts], range(len(self.parts))
-        for i in idx:
-            t = self.parts[i]["text"]
-            self.takes[i] = find_takes(t, self.heard) if t.strip() else []
+        from core.raw.match import match_script
+        # all parts at once: one line's takes depend on the others (a take inside another line's speech is dropped)
+        self.takes = match_script([p["text"] if p["text"].strip() else "" for p in self.parts], self.heard)
 
     def _take(self, i):
         """The chosen take of part i, or None."""
@@ -931,6 +926,8 @@ class CreatePage(tk.Frame):
             messagebox.showinfo("ReelBot", "Write a hook and at least one line first.")
             return
         if self.raw():
+            if self._still_reading():
+                return
             if not self.rec["recording"]:
                 messagebox.showinfo("ReelBot", "Choose your recording first (Look panel, Your recording).")
                 return
@@ -1073,7 +1070,7 @@ class CreatePage(tk.Frame):
             # keep the current look (voice, music, captions...). Per-part settings belonged to the old parts,
             # so they are dropped unless the JSON brings its own.
             per_part = ("backgrounds", "bg_starts", "zooms", "pauses", "rates", "zoom_amts", "cap_ys", "cap_hide",
-                        "raw_takes")
+                        "recording", "facecam", "facecam_offset", "raw_takes")  # another script's recording
             cur = {k: v for k, v in self.build_item()["style"].items() if k not in per_part}
             item = dict(item, style=dict(cur, **(item.get("style") or {})),
                         caption=item.get("caption") or self.caption.get())
@@ -1117,7 +1114,15 @@ class CreatePage(tk.Frame):
             self.app.pages["batch"].refresh_presets()
 
     # ================= quick preview =================
+    def _still_reading(self):
+        if self.raw() and self._reading:  # a render now would read the recording a second time, at the same time
+            messagebox.showinfo("ReelBot", "Still reading your recording. Wait for the frames to show their takes.")
+            return True
+        return False
+
     def preview_part(self):
+        if self._still_reading():
+            return
         self._save_text()
         p = self.parts[self.sel]
         if not p["text"].strip():

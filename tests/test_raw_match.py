@@ -1,6 +1,6 @@
 """Script lines → takes in the recording. The last take is the default; edges never cut into a neighbour."""
 
-from core.raw.match import Take, find_takes, match_script, normalize, pick, span
+from core.raw.match import Take, caption_words, find_takes, match_script, normalize, pick, span
 from core.raw.transcribe import Word
 
 
@@ -105,3 +105,22 @@ def test_unheard_script_words_share_the_gap():
     got = caption_words("one two three four", take, words)
     assert [w.text for w in got] == ["one", "two", "three", "four"]
     assert (got[1].start, got[2].end) == (0.4, 1.0) and got[1].end == got[2].start == 0.7
+
+
+def test_default_take_is_not_another_lines_speech():
+    # review I2: "ye kya hai" also fits inside line 2's "ye kaam kya karta hai"; that is line 2's take, not the hook's
+    said = "ye kya hai ye kaam kya karta hai".split()
+    words = [Word(w, i * 0.5, i * 0.5 + 0.4) for i, w in enumerate(said)]
+    hook, line = match_script(["Ye kya hai?", "Ye kaam kya karta hai"], words)
+    assert [(t.first, t.last) for t in hook] == [(0, 2)]
+    assert [(t.first, t.last) for t in line] == [(3, 7)]
+
+
+def test_devanagari_script_matches_romanized_transcript():
+    # review I3: Whisper's words are romanized; a Devanagari script line must be romanized before matching
+    from core.raw.transcribe import romanize
+    line = "ये क्या है"
+    words = [Word(w, i * 0.5, i * 0.5 + 0.4) for i, w in enumerate(romanize(line).split())]
+    take = find_takes(line, words)[-1]
+    assert (take.first, take.last) == (0, 2)
+    assert [w.text for w in caption_words(line, take, words)] == line.split()  # captions keep the script's spelling

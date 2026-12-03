@@ -8,7 +8,7 @@ import os
 from core import ff
 from core.raw.cache import words_for
 from core.raw.transcribe import has_audio
-from core.raw.match import caption_words, find_takes, pick, span
+from core.raw.match import caption_words, match_script, pick, span
 
 W, H = 1080, 1920
 TOP = 1152  # split layout: the screen gets the top 60%, the face cam the bottom 768 px
@@ -60,9 +60,9 @@ def make_raw(script: dict, cfg: dict, work: str, log) -> tuple:
     parts = [script["hook"], *script.get("lines", []), *([script["cta"]] if script.get("cta") else [])]
 
     pieces, kept = [], []
-    for i, part in enumerate(parts):
+    for i, (part, takes) in enumerate(zip(parts, match_script(parts, heard))):
         c = _choice(cfg, i)
-        take = pick(find_takes(part, heard), c["take"])
+        take = pick(takes, c["take"])
         if take is None:
             log(f"  ⚠ not found in the recording, left out: {part}")
             continue
@@ -76,8 +76,9 @@ def make_raw(script: dict, cfg: dict, work: str, log) -> tuple:
     cam_len = ff.duration(facecam) if vf and layout == "split" else 0.0
     offset = float(cfg.get("facecam_offset") or 0)
     seg_times, words, t = [], [], 0.0
+    fps = int(cfg.get("fps", 30))
     for n, (i, part, take, start, end) in enumerate(pieces):
-        dur = end - start
+        dur = max(round((end - start) * fps), 1) / fps  # whole frames for audio too, or lips drift piece by piece
         args = ["-ss", f"{start:.3f}", "-t", f"{dur:.3f}", "-i", recording]
         if vf and layout == "split":
             cam_at = min(max(start + offset, 0.0), max(cam_len - 0.1, 0.0))  # past its end: hold the last frame

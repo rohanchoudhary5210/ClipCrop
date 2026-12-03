@@ -121,3 +121,10 @@ def test_video_layout_on_audio_only_recording_says_so(raw, tmp_path):
     ff.run(["-i", str(rec), "-vn", str(audio)])
     with pytest.raises(RuntimeError, match="no picture"):
         rr.make_raw(SCRIPT, _cfg(str(audio), "me"), str(work), print)
+
+
+def test_voice_and_picture_stay_in_sync_across_pieces(raw):
+    # review I1: video pieces are whole frames; the audio must be cut to the same length or lips drift
+    rr, rec, work = raw
+    voice, seg_times, words, base, kept = rr.make_raw(SCRIPT, _cfg(rec, "me"), str(work), print)
+    assert abs(ff.duration(voice) - ff.duration(base)) < 0.005
