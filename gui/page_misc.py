@@ -62,49 +62,81 @@ class PromptPage(tk.Frame):
         self.box.insert("1.0", build_prompt(self.niche.get(), self.count.get(), self.lang.get(), self.tone.get()))
 
 
-HELP = r"""ONE REEL  (New reel page - the storyboard)
-  Every part of the reel is a frame: Hook, each Line, and the Ending.
-  1. Import script fills every frame at once: plain text (one line per frame) or JSON.
-     Or click a frame and type its words. Add line adds a frame; the x on a frame removes it.
-  2. Click a frame to set that part only: its own clip (Choose), where the clip starts, zoom,
-     and under "More for this part": pause after it, voice speed, zoom strength,
-     caption position, clip fit, captions on or off. Preview renders just that part.
-  3. Look (right panel) is for the whole reel: voice, music, captions, landscape clips,
-     background for parts without a clip, post caption, quality.
-     Saved style -> Save keeps the look (e.g. "My brand"); pick it later to apply it.
-  4. Make reel. Each video gets a .txt (post caption) and a .srt (subtitles).
-     Duplicate makes a copy to try a variation. Your work is saved automatically.
+HELP = [
+    ("Start here", """\
+ReelBot makes reels in two ways. Pick the one that fits what you have:
+  •  Faceless: you have only a script. ReelBot speaks it with an AI voice and puts stock clips under it.
+  •  Your own voice or video: you recorded yourself reading the script. ReelBot cuts out the mistakes and repeats,
+     keeps your best take of each line, and adds captions and music. See "Your recording" below.
+Then press Make reel. The video lands in output\\ with a .txt (post caption) and a .srt (subtitles)."""),
 
-MANY REELS  (Batch page)
-  1. Load a JSON file, a whole folder of .json files, or Paste JSON (Copy template shows the format).
-  2. Click a reel to select it. Click its box (or Ctrl+click) to select several.
-  3. Style for selected: switch a row on (font, music, background...) and press Apply,
-     or pick a Saved style and press Apply. Only the selected reels change.
-  4. Make selected (or Make all new). The Preview tab plays a reel, copies its caption or remakes it.
+    ("One reel  (New reel page)", """\
+1.  Import script fills every frame at once: plain text (one line per frame) or JSON.
+     Or click a frame and type. Add line adds a frame; the x on a frame removes it.
+2.  Click a frame to set that part only: its own clip, where the clip starts, zoom, and under
+     "More for this part": pause, voice speed, caption position, clip fit, captions on or off.
+     Preview renders just that part.
+3.  Look (right panel) is for the whole reel: voice, music, captions, background, post caption, quality.
+     Saved style → Save keeps the look (e.g. "My brand") so you can apply it later.
+4.  Make reel. Duplicate makes a copy to try a variation. Your work is saved automatically."""),
 
-JSON FORMAT
-  [{"hook": "...", "lines": ["...", "..."], "cta": "...", "keywords": ["..."], "caption": "...",
-    "style": {"font": "Arial Black", "highlight_color": "3ECF8E", "music": "music/song.mp3"}}]
-  "style" is optional. Other style keys: caption_size, caption_color, caption_y, caption_words_per_chunk,
-  caption_outline (0-16), caption_box (true/false), tts_engine (edge/piper/sapi), voice, voice_rate ("+8%"),
-  music_volume (0-1), visual_source (pexels/mixed/mine/color), clip_fit (fill/blur).
+    ("Many reels  (Batch page)", """\
+1.  Load a JSON file, a folder of .json files, or Paste JSON (Copy template shows the format).
+2.  Click a reel to select it; click its box (or Ctrl+click) to select several.
+3.  Style for selected: switch a row on (font, music, background…) and press Apply, or apply a Saved style.
+4.  Make selected (or Make all new). The Preview tab plays a reel, copies its caption or remakes it.
+No scripts yet? The Write scripts page builds a prompt for ChatGPT or Claude. Or let an AI agent do all of it:
+see "Let an AI make many reels"."""),
 
-HINDI
-  Scripts written in Devanagari automatically use the Hindi voice and Hindi font (Settings -> Voice).
-  Offline Hindi voices are on the Downloads page.
+    ("Your recording  (raw footage)", """\
+Record yourself reading the script, line by line. Fluffed a line? Just say it again: the last take is kept.
+In the script's style, set:
+     "mode": "raw",  "recording": "C:\\\\Videos\\\\take1.mp4",  "layout": one of
+       voice    only your voice (phone or PC mic is fine); stock clips play under it, as in faceless reels
+       me       you on camera, filling the frame
+       screen   a screen recording with a small webcam box, on a blurred background
+       split    screen on top, a separate face cam file below: also set "facecam" (and "facecam_offset"
+                in seconds if the two files didn't start together)
+Before making the reel, check that every line was found:
+     .venv\\Scripts\\python cli.py raw-check C:\\Videos\\take1.mp4 <script id>
+A line that isn't found is left out of the reel, and the log says which. Needs the speech engine
+(requirements-raw.txt). The first check of a recording takes a minute; after that it is cached."""),
 
-FOLDERS  (each can be moved: Settings -> Folders)
-  output\    finished reels + a .txt caption and a .srt subtitle file for each
-  music\     background tracks - one is picked at random when a reel has no music of its own
-  clips\     your own clips and photos
-  fonts\     extra .ttf / .otf fonts (or use the Font button next to any font box)
+    ("Let an AI make many reels  (Antigravity, Claude Code)", """\
+Open this ReelBot folder in Antigravity or Claude Code and ask, for example:
+     "Make 7 reels about MCP for beginners, in Hinglish, energetic."
+The agent reads AGENTS.md in this folder: it writes the scripts with whatever writing skills it has, saves them in
+inbox\\, imports them and makes the videos. They appear on the Batch page, and the videos in output\\."""),
 
-OFFLINE
-  Voice = an offline voice (Downloads page) or the Windows voice; background = your clips or Colour.
+    ("JSON format", """\
+[{"hook": "...", "lines": ["...", "..."], "cta": "...", "keywords": ["..."], "caption": "...",
+  "style": {"font": "Arial Black", "highlight_color": "3ECF8E", "music": "music/song.mp3"}}]
+"style" is optional. Other keys: caption_size, caption_color, caption_y, caption_words_per_chunk,
+caption_outline (0-16), caption_box (true/false), tts_engine (edge/piper/sapi), voice, voice_rate ("+8%"),
+music_volume (0-1), visual_source (pexels/mixed/mine/color), clip_fit (fill/blur),
+and for your own recording: mode, recording, layout, facecam, facecam_offset."""),
 
-PROBLEMS?
-  Settings -> Setup check.  Errors are saved to error.log.  Run "ReelBot.bat debug" to see a console.
-"""
+    ("Hindi and Hinglish", """\
+Scripts in Devanagari automatically get the Hindi voice and Hindi font (Settings → Voice).
+Hinglish in Roman letters ("ye kaam karta hai") does NOT switch on its own: the English voice will mangle it.
+Set a Hindi voice for it in Look → Voice, or add  "style": {"tts_engine": "edge", "voice": "hi-IN-MadhurNeural"}.
+Offline Hindi voices are on the Downloads page."""),
+
+    ("Folders  (move them in Settings → Folders)", """\
+output\\   finished reels, each with a .txt caption and a .srt subtitle file
+music\\    background tracks; one is picked at random when a reel has no music of its own
+clips\\    your own clips and photos
+fonts\\    extra .ttf / .otf fonts (or use the Font button next to any font box)"""),
+
+    ("Offline", """\
+Voice: an offline voice (Downloads page) or the Windows voice. Background: your clips or Colour."""),
+
+    ("Problems?", """\
+•  Something won't work: Settings → Setup check.
+•  A reel failed: the reason is in error.log in this folder. Run "ReelBot.bat debug" to watch a console.
+•  "No speech found in the recording": the mic wasn't recorded. Play the file and check you can hear yourself.
+•  Slow or failing encode: set Settings → Video output → Encoder to CPU."""),
+]
 
 
 class HelpPage(tk.Frame):
@@ -113,9 +145,10 @@ class HelpPage(tk.Frame):
         head = tk.Frame(self, bg=C["bg"])
         head.pack(fill="x", padx=24, pady=(18, 12))
         label(head, "Help", size=18, weight="bold").pack(anchor="w")
-        k = Card(self, None)
-        k.pack(fill="both", expand=True, padx=24, pady=(0, 16))
-        sf = ScrollFrame(k.body, bg=C["card"])
-        sf.pack(fill="both", expand=True)
-        tk.Label(sf.inner, text=HELP, bg=C["card"], fg=C["fg"], font=("Consolas", 10), justify="left",
-                 anchor="w").pack(anchor="w")
+        sf = ScrollFrame(self, bg=C["bg"])
+        sf.pack(fill="both", expand=True, padx=24, pady=(0, 16))
+        for title, body in HELP:
+            k = Card(sf.inner, None)
+            k.pack(fill="x", pady=(0, 10))
+            label(k.body, title, size=12, weight="bold").pack(anchor="w", pady=(0, 4))
+            label(k.body, body, wraplength=900).pack(anchor="w", fill="x")

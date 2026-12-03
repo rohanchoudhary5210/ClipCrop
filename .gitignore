@@ -13,3 +13,4 @@ autorun.log
 selftest.log
 .superpowers/
 .pytest_cache/
+inbox/
