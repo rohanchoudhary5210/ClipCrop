@@ -29,7 +29,7 @@ class _FakeModel:
         self.name, self.words = name, words
 
     def transcribe(self, audio, **kwargs):
-        assert audio == "decoded"
+        assert isinstance(audio, str) or audio.ndim == 1  # the fake decoder marker, or real samples
         ws = [SimpleNamespace(word=w, start=i * 0.5, end=i * 0.5 + 0.4) for i, w in enumerate(self.words)]
         return iter([SimpleNamespace(words=ws)]), SimpleNamespace(language="hi")
 
