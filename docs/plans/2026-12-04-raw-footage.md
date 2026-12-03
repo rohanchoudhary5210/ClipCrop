@@ -202,6 +202,8 @@ def test_span_pads_but_never_crosses_neighbours():
     - video through `video_filter` with `ff.video_codec_args(enc, final=False, q=q)`
   - **Joining:** pieces are concatenated into `voice.wav` and `base.mp4`, as `make_voice` and `make_reel` already do.
   - **Word times:** shift each piece's words to the reel's timeline.
+  - **Caption spelling (Rohan, 2026-12-04):** the words handed to captions use the script's spelling. Script words matched to a transcript word take that word's times. Unmatched script words share the time between their matched neighbours evenly. Transcript words inside the take that match no script word are dropped from captions.
+  - Test `test_captions_use_script_spelling`: the transcript reads `NCP ek standard plug` for the script line `MCP ek standard plug`, and the caption words are `MCP ek standard plug` at the transcript's times.
   - **Layout filters:**
     - **split:** the recording scaled to cover 1080×1152 and centre-cropped on top. The face cam is scaled to cover 1080×768, centre-cropped, placed below, and started at `facecam_offset`, with `tpad=stop_mode=clone:stop=-1` so it holds its last frame (Review Focus 4).
     - **screen:** blurred cover background plus the recording fitted to the width (the same idea as `_segment_clip`'s blur branch).
