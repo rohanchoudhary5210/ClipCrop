@@ -1,0 +1,61 @@
+"""Script lines → takes in the recording. The last take is the default; edges never cut into a neighbour."""
+
+from core.raw.match import Take, find_takes, match_script, normalize, pick, span
+from core.raw.transcribe import Word
+
+
+def W(*ts):
+    return [Word(t, i * 0.5, i * 0.5 + 0.4) for i, t in enumerate(ts)]
+
+
+def test_repeated_line_gives_two_takes_last_is_default():
+    words = W("mcp", "ek", "standard", "plug", "hai", "umm", "mcp", "ek", "standard", "plug", "hai")
+    takes = find_takes("MCP ek standard plug hai.", words)
+    assert [(t.first, t.last) for t in takes] == [(0, 4), (6, 10)]
+    assert pick(takes, None) == takes[1] and pick(takes, 7) == takes[1] and pick(takes, 0) == takes[0]
+    assert pick([], None) is None
+
+
+def test_missing_line_has_no_takes():
+    assert find_takes("Security ke liye OAuth login", W("mcp", "ek", "plug")) == []
+
+
+def test_spelling_variants_match():
+    words = W("ye", "nahin", "karta", "sirf", "read")
+    assert find_takes("Ye nahi karta sirf read", words)[0].score >= 0.99
+
+
+def test_partial_take_below_threshold_is_ignored():
+    assert find_takes("one two three four five six seven eight nine ten", W("one", "two", "three")) == []
+
+
+def test_a_fumbled_word_still_matches():
+    words = W("mcp", "ek", "standerd", "plug", "hai")
+    assert [(t.first, t.last) for t in find_takes("MCP ek standard plug hai", words)] == [(0, 4)]
+
+
+def test_span_pads_but_never_crosses_neighbours():
+    words = [Word("a", 0.0, 0.4), Word("b", 0.45, 0.9), Word("c", 0.95, 1.3)]
+    take = Take(1, 1, 0.45, 0.9, 1.0)
+    assert span(take, words) == (0.4, 0.95)
+    assert span(take, words, nudge_in=-0.1, nudge_out=0.1) == (0.4, 0.95)
+    assert span(Take(0, 0, 0.0, 0.4, 1.0), words) == (0.0, 0.45)
+    assert span(Take(2, 2, 0.95, 1.3, 1.0), words) == (0.9, 1.38)
+
+
+def test_nudges_move_edges_inside_the_gap():
+    words = [Word("a", 0.0, 0.4), Word("b", 1.0, 1.4), Word("c", 2.0, 2.4)]
+    s, e = span(Take(1, 1, 1.0, 1.4, 1.0), words, nudge_in=-0.1, nudge_out=0.2)
+    assert (round(s, 2), round(e, 2)) == (0.82, 1.68)
+
+
+def test_match_script_one_list_per_part():
+    words = W("hook", "line", "here", "aur", "cta", "follow")
+    result = match_script(["hook line here", "missing words entirely", "cta follow"], words)
+    assert [len(r) for r in result] == [1, 0, 1]
+
+
+def test_normalize():
+    assert normalize("Nahin, MCP!") == ["nahi", "mcp"]
+    assert normalize("aaj") == normalize("aj")
+    assert normalize("theek") == normalize("thik")
