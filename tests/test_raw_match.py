@@ -59,3 +59,30 @@ def test_normalize():
     assert normalize("Nahin, MCP!") == ["nahi", "mcp"]
     assert normalize("aaj") == normalize("aj")
     assert normalize("theek") == normalize("thik")
+
+
+def test_hyphenated_words_match_their_joined_spelling():
+    assert normalize("bilkul USB-C jaisa") == normalize("bilkul USBC jaisa")
+
+
+def test_unheard_first_word_reaches_back_into_the_silence():
+    # Whisper missed "MCP": the take must not start exactly at "ek", or the spoken "MCP" is cut off
+    words = [Word("hai", 0.0, 0.4), Word("ek", 2.0, 2.3), Word("standard", 2.4, 2.9), Word("plug", 3.0, 3.3),
+             Word("hai", 3.4, 3.7), Word("koi", 5.5, 5.8)]
+    take = find_takes("MCP ek standard plug hai", words)[0]
+    assert take.start == 1.0  # one second back, still after the previous word
+    assert take.end == 3.7  # the last word was heard: no stretch
+    tail = find_takes("ek standard plug hai bas", words)[0]
+    assert tail.end == 4.7
+    near = [Word("x", 0.0, 1.7)] + words[1:]
+    assert find_takes("MCP ek standard plug hai", near)[0].start == 1.7  # never into the previous word
+
+
+def test_misheard_first_word_is_taken_in():
+    # Whisper wrote "NCP" for "MCP": that word belongs to the take, or the cut drops it
+    words = [Word("hai", 0.0, 0.4), Word("NCP", 1.3, 2.0), Word("ek", 2.0, 2.3), Word("standard", 2.4, 2.9),
+             Word("plug", 3.0, 3.3), Word("hai", 3.4, 3.7)]
+    take = find_takes("MCP ek standard plug hai", words)[0]
+    assert (take.first, take.start) == (1, 1.3)
+    far = [Word("hai", 0.0, 0.4), Word("NCP", 0.6, 0.9)] + words[2:]
+    assert find_takes("MCP ek standard plug hai", far)[0].first == 2  # more than a second away: not taken in
