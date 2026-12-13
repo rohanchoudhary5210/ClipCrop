@@ -124,7 +124,7 @@ class DownloadsPage(tk.Frame):
         t = tk.Frame(head, bg=C["bg"])
         t.pack(side="left")
         label(t, "Downloads", size=18, weight="bold").pack(anchor="w")
-        label(t, "Extra parts ReelBot can download when you need them. Needs internet",
+        label(t, "Extra parts ClipCrop can download when you need them. Needs internet",
               muted=True).pack(anchor="w")
         Btn(head, "Refresh", self.refresh, kind="quiet", icon="refresh").pack(side="right")
         self.summary = label(head, "", muted=True, size=9)
@@ -156,7 +156,7 @@ class DownloadsPage(tk.Frame):
 
     def start(self, cid):
         if self.busy:
-            messagebox.showinfo("ReelBot", "Another download is running - please wait for it to finish.")
+            messagebox.showinfo("ClipCrop", "Another download is running - please wait for it to finish.")
             return
         if not downloads.online():
             self.no_internet()
@@ -190,7 +190,7 @@ class DownloadsPage(tk.Frame):
         elif isinstance(err, (requests.ConnectionError, requests.Timeout)) or not downloads.online():
             self.no_internet()
         else:
-            messagebox.showerror("ReelBot", f"The download failed:\n\n{str(err)[:300]}\n\nPlease try again.")
+            messagebox.showerror("ClipCrop", f"The download failed:\n\n{str(err)[:300]}\n\nPlease try again.")
 
     def no_internet(self):
         messagebox.showwarning("No internet",

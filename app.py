@@ -1,4 +1,4 @@
-"""ReelBot - desktop app. Start with ReelBot.bat (or ReelBot.exe from the portable zip)."""
+"""ClipCrop - desktop app. Start with ClipCrop.bat (or ClipCrop.exe from the portable zip)."""
 import os
 import queue
 import socket
@@ -17,7 +17,7 @@ from gui.page_settings import SettingsPage
 from gui import widgets as W
 from gui.widgets import C, F, FM, Btn, icon_label, install_wheel, label, voice_choices
 
-APP_NAME = "ReelBot"
+APP_NAME = "ClipCrop"
 NAV = [("create", "video", "New reel"), ("batch", "list", "Batch"), ("prompt", "edit", "Write scripts"),
        ("downloads", "download", "Downloads"), ("settings", "settings", "Settings")]
 COMMON_FONTS = ["Arial Black", "Impact", "Segoe UI Black", "Bahnschrift", "Nirmala UI", "Arial", "Verdana",
@@ -39,7 +39,7 @@ class App(tk.Tk):
             self._win_icon = tk.PhotoImage(file=os.path.join(paths.ASSETS, "logo_64.png"))
             self.iconphoto(True, self._win_icon)
             if sys.platform == "win32":
-                self.iconbitmap(default=os.path.join(paths.ASSETS, "reelbot.ico"))
+                self.iconbitmap(default=os.path.join(paths.ASSETS, "clipcrop.ico"))
         except tk.TclError:
             pass
         self.geometry("1360x860")
@@ -102,7 +102,7 @@ class App(tk.Tk):
             tk.Label(brand, image=self._logo, bg=C["side"]).pack(side="left")
         except tk.TclError:
             pass
-        tk.Label(brand, text="ReelBot", bg=C["side"], fg=C["fg"], font=(W.DISPLAY, 14)).pack(side="left", padx=(10, 0))
+        tk.Label(brand, text="ClipCrop", bg=C["side"], fg=C["fg"], font=(W.DISPLAY, 14)).pack(side="left", padx=(10, 0))
         self.nav = {}
         for key, icon, text in NAV:
             self.nav[key] = self._nav_row(side, key, icon, text)
@@ -274,7 +274,7 @@ class App(tk.Tk):
     def _offer_ffmpeg(self):
         if downloads.installed("ffmpeg"):
             return
-        if messagebox.askyesno(APP_NAME, "ReelBot needs FFmpeg (the video engine, ≈ 115 MB) to make videos.\n\n"
+        if messagebox.askyesno(APP_NAME, "ClipCrop needs FFmpeg (the video engine, ≈ 115 MB) to make videos.\n\n"
                                          "Download it now?"):
             self.show("downloads")
             self.pages["downloads"].start("ffmpeg")
@@ -304,7 +304,7 @@ class App(tk.Tk):
             dot.itemconfigure("d", fill=C["green"] if ok else (C["amber"] if k != "ffmpeg" else C["red"]))
             v.configure(text=txt)
         if not f:
-            self.log("FFmpeg not found - double-click ReelBot.bat, then restart ReelBot.", "err")
+            self.log("FFmpeg not found - double-click ClipCrop.bat, then restart ClipCrop.", "err")
         self.net = net
         self.on_settings_saved()
 
@@ -568,7 +568,7 @@ class App(tk.Tk):
             self.set_folder(key, d)
 
     def set_folder(self, key, d):
-        """d = new folder, or '' for the default (inside the ReelBot folder)."""
+        """d = new folder, or '' for the default (inside the ClipCrop folder)."""
         self.cfg.setdefault("folders", {})[key] = os.path.normpath(d) if d else ""
         config.save_config(self.cfg)  # also switches paths.* to the new folder
         if key == "fonts":
@@ -727,10 +727,10 @@ def _log_error(*exc):
 
 
 def selftest():
-    """ReelBot.exe --selftest : make a tiny reel without the window, write the result to selftest.log."""
+    """ClipCrop.exe --selftest : make a tiny reel without the window, write the result to selftest.log."""
     import traceback
     from core import render
-    script = {"id": "selftest", "hook": "ReelBot self test", "lines": ["If you can hear this, everything works."],
+    script = {"id": "selftest", "hook": "ClipCrop self test", "lines": ["If you can hear this, everything works."],
               "cta": "", "keywords": [], "caption": "",
               "style": {"visual_source": "color", "music": "none"}}
     log = []
@@ -754,7 +754,7 @@ if __name__ == "__main__":
         try:  # sharp text on high-DPI screens + own taskbar icon (not Python's)
             import ctypes
             ctypes.windll.shcore.SetProcessDpiAwareness(1)
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("ReelBot.App")
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("ClipCrop.App")
         except Exception:
             pass
     sys.excepthook = _log_error
@@ -771,7 +771,7 @@ if __name__ == "__main__":
 
     def report(*exc):
         _log_error(*exc)
-        messagebox.showerror("ReelBot error", f"{exc[1]}\n\nDetails saved to error.log")
+        messagebox.showerror("ClipCrop error", f"{exc[1]}\n\nDetails saved to error.log")
 
     app.report_callback_exception = report
     app.mainloop()

@@ -1,12 +1,12 @@
 """Folder locations. Works both as .py and as a built .exe (files live next to the exe).
 
-Layout of the ReelBot folder:
+Layout of the ClipCrop folder:
   config.yaml, secrets.yaml      settings and keys
   data\\                          your script list + reel status
   tools\\ffmpeg  tools\\piper      downloaded engines
   docs\\                          guides and example scripts
   output\\ music\\ clips\\ fonts\\    your folders - each can be moved anywhere (Settings -> Folders)
-Temporary files (work, thumbnails, stock-clip cache) live in %LOCALAPPDATA%\\ReelBot, not here.
+Temporary files (work, thumbnails, stock-clip cache) live in %LOCALAPPDATA%\\ClipCrop, not here.
 """
 import os
 import shutil
@@ -32,12 +32,12 @@ FFMPEG_DIR = os.path.join(TOOLS, "ffmpeg")
 PIPER_DIR = os.path.join(TOOLS, "piper")
 
 _local = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), ".cache")
-APPDATA = os.path.join(_local, "ReelBot")
+APPDATA = os.path.join(_local, "ClipCrop")
 WORK = os.path.join(APPDATA, "work")
 CACHE = os.path.join(APPDATA, "cache")
 PEXELS_CLIPS = os.path.join(CACHE, "pexels")
 
-# user folders: defaults inside the ReelBot folder, changeable in Settings -> Folders
+# user folders: defaults inside the ClipCrop folder, changeable in Settings -> Folders
 DEFAULT_FOLDERS = {"output": os.path.join(BASE, "output"), "music": os.path.join(BASE, "music"),
                    "clips": os.path.join(BASE, "clips"), "fonts": os.path.join(BASE, "fonts")}
 OUTPUT, MUSIC, MY_CLIPS, FONTS = (DEFAULT_FOLDERS[k] for k in ("output", "music", "clips", "fonts"))

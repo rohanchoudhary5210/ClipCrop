@@ -64,9 +64,9 @@ class PromptPage(tk.Frame):
 
 HELP = [
     ("Start here", """\
-ReelBot makes reels in two ways. Pick the one that fits what you have:
-  •  Faceless: you have only a script. ReelBot speaks it with an AI voice and puts stock clips under it.
-  •  Your own voice or video: you recorded yourself reading the script. ReelBot cuts out the mistakes and repeats,
+ClipCrop makes reels in two ways. Pick the one that fits what you have:
+  •  Faceless: you have only a script. ClipCrop speaks it with an AI voice and puts stock clips under it.
+  •  Your own voice or video: you recorded yourself reading the script. ClipCrop cuts out the mistakes and repeats,
      keeps your best take of each line, and adds captions and music. See "Your recording" below.
 Then press Make reel. The video lands in output\\ with a .txt (post caption) and a .srt (subtitles)."""),
 
@@ -96,15 +96,15 @@ see "Let an AI make many reels"."""),
        Screen + face   a screen recording with a small webcam box, on a blurred background
        Split      screen on top, a separate face cam file below (Face cam offset fixes files that
                   didn't start together)
-3.  ReelBot listens to the recording (a minute or two the first time) and each frame shows "take found",
+3.  ClipCrop listens to the recording (a minute or two the first time) and each frame shows "take found",
      "take 2 of 3" or ⚠ not found. Click a frame to see what was heard, switch takes, and move its
      Start / End by 0.1 s. Preview plays that part.
-4.  Make reel. A line marked ⚠ is left out; ReelBot asks first.
+4.  Make reel. A line marked ⚠ is left out; ClipCrop asks first.
 Needs the speech engine (requirements-raw.txt). In a JSON script the same settings are style keys:
 mode "raw", recording, layout (voice/me/screen/split), facecam, facecam_offset."""),
 
     ("Let an AI make many reels  (Antigravity, Claude Code)", """\
-Open this ReelBot folder in Antigravity or Claude Code and ask, for example:
+Open this ClipCrop folder in Antigravity or Claude Code and ask, for example:
      "Make 7 reels about MCP for beginners, in Hinglish, energetic."
 The agent reads AGENTS.md in this folder: it writes the scripts with whatever writing skills it has, saves them in
 inbox\\, imports them and makes the videos. They appear on the Batch page, and the videos in output\\."""),
@@ -134,7 +134,7 @@ Voice: an offline voice (Downloads page) or the Windows voice. Background: your 
 
     ("Problems?", """\
 •  Something won't work: Settings → Setup check.
-•  A reel failed: the reason is in error.log in this folder. Run "ReelBot.bat debug" to watch a console.
+•  A reel failed: the reason is in error.log in this folder. Run "ClipCrop.bat debug" to watch a console.
 •  "No speech found in the recording": the mic wasn't recorded. Play the file and check you can hear yourself.
 •  Slow or failing encode: set Settings → Video output → Encoder to CPU."""),
 ]

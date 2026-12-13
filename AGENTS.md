@@ -1,7 +1,7 @@
-# ReelBot: instructions for AI agents (Antigravity, Claude Code, Codex)
+# ClipCrop: instructions for AI agents (Antigravity, Claude Code, Codex)
 
-ReelBot turns reel scripts into finished vertical videos (voice, clips, captions, music). Your job, when Rohan asks
-for reels ("make 7 reels about X"), is to write the scripts and have ReelBot make the videos. Don't edit ReelBot's
+ClipCrop turns reel scripts into finished vertical videos (voice, clips, captions, music). Your job, when Rohan asks
+for reels ("make 7 reels about X"), is to write the scripts and have ClipCrop make the videos. Don't edit ClipCrop's
 code unless he asks for that.
 
 ## Make reels

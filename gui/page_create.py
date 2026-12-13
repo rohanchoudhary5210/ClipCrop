@@ -781,7 +781,7 @@ class CreatePage(tk.Frame):
             self.app.toast("A reel needs at least one line, so it was emptied instead")
             return
         if self.parts[i]["text"].strip() and not messagebox.askyesno(
-                "ReelBot", f"Delete {self.part_name(i)}?\n\n\"{self.parts[i]['text'][:80]}\""):
+                "ClipCrop", f"Delete {self.part_name(i)}?\n\n\"{self.parts[i]['text'][:80]}\""):
             return
         del self.parts[i]
         self.render_board()
@@ -923,20 +923,20 @@ class CreatePage(tk.Frame):
     def make(self):
         item = self.build_item()
         if not item["hook"] or not item["lines"]:
-            messagebox.showinfo("ReelBot", "Write a hook and at least one line first.")
+            messagebox.showinfo("ClipCrop", "Write a hook and at least one line first.")
             return
         if self.raw():
             if self._still_reading():
                 return
             if not self.rec["recording"]:
-                messagebox.showinfo("ReelBot", "Choose your recording first (Look panel, Your recording).")
+                messagebox.showinfo("ClipCrop", "Choose your recording first (Look panel, Your recording).")
                 return
             if self.layout.get() == "split" and not self.rec["facecam"]:
-                messagebox.showinfo("ReelBot", "The Split layout needs a face cam file. Pick one, or choose "
+                messagebox.showinfo("ClipCrop", "The Split layout needs a face cam file. Pick one, or choose "
                                                "Screen + face.")
                 return
             lost = sum(1 for i, p in enumerate(self.parts) if p["text"].strip() and self.takes and not self.takes[i])
-            if lost and not messagebox.askyesno("ReelBot", (f"{lost} lines weren't found and will be left out."
+            if lost and not messagebox.askyesno("ClipCrop", (f"{lost} lines weren't found and will be left out."
                                                            if lost > 1 else "1 line wasn't found and will be left out.") + " Make the reel anyway?"):
                 return
         if self._copy:
@@ -951,7 +951,7 @@ class CreatePage(tk.Frame):
         st = library.load_state().get(self.sid, {})
         if st.get("status") != "made":
             if st.get("error"):
-                messagebox.showerror("ReelBot", "The reel failed:\n\n" + st["error"][:400])
+                messagebox.showerror("ClipCrop", "The reel failed:\n\n" + st["error"][:400])
             return
         for w in self.made_box.winfo_children():
             w.destroy()
@@ -968,7 +968,7 @@ class CreatePage(tk.Frame):
     def open_saved(self):
         scripts = library.load_scripts()
         if not scripts:
-            messagebox.showinfo("ReelBot", "No saved scripts yet.")
+            messagebox.showinfo("ClipCrop", "No saved scripts yet.")
             return
         win = tk.Toplevel(self)
         win.title("Open a saved script")
@@ -1046,7 +1046,7 @@ class CreatePage(tk.Frame):
             if mode.get() == "text":
                 rows = [r.strip() for r in ph_text.get().splitlines() if r.strip()]
                 if len(rows) < 2:
-                    messagebox.showinfo("ReelBot", "Write at least two lines: a hook and one spoken line.", parent=win)
+                    messagebox.showinfo("ClipCrop", "Write at least two lines: a hook and one spoken line.", parent=win)
                     return
                 cta = rows[-1] if last_cta.get() and len(rows) > 2 else ""
                 body = rows[1:-1] if cta else rows[1:]
@@ -1054,15 +1054,15 @@ class CreatePage(tk.Frame):
             else:
                 raw = ph_json.get()
                 if not raw:
-                    messagebox.showinfo("ReelBot", "Paste your JSON first. Copy template shows the format.", parent=win)
+                    messagebox.showinfo("ClipCrop", "Paste your JSON first. Copy template shows the format.", parent=win)
                     return
                 try:
                     items, errs = library.parse_pasted(raw)
                 except Exception as e:
-                    messagebox.showerror("ReelBot", f"That isn't valid JSON:\n{e}", parent=win)
+                    messagebox.showerror("ClipCrop", f"That isn't valid JSON:\n{e}", parent=win)
                     return
                 if not items:
-                    messagebox.showerror("ReelBot", "No reel found in the JSON. " + "; ".join(errs), parent=win)
+                    messagebox.showerror("ClipCrop", "No reel found in the JSON. " + "; ".join(errs), parent=win)
                     return
                 item = items[0]
                 if len(items) > 1:
@@ -1103,7 +1103,7 @@ class CreatePage(tk.Frame):
 
     def delete_preset(self):
         name = self.preset.get()
-        if name and messagebox.askyesno("ReelBot", f"Delete the saved style \"{name}\"?"):
+        if name and messagebox.askyesno("ClipCrop", f"Delete the saved style \"{name}\"?"):
             presets.delete(name)
             self.preset.set("")
             self.refresh_presets()
@@ -1116,7 +1116,7 @@ class CreatePage(tk.Frame):
     # ================= quick preview =================
     def _still_reading(self):
         if self.raw() and self._reading:  # a render now would read the recording a second time, at the same time
-            messagebox.showinfo("ReelBot", "Still reading your recording. Wait for the frames to show their takes.")
+            messagebox.showinfo("ClipCrop", "Still reading your recording. Wait for the frames to show their takes.")
             return True
         return False
 
@@ -1126,7 +1126,7 @@ class CreatePage(tk.Frame):
         self._save_text()
         p = self.parts[self.sel]
         if not p["text"].strip():
-            messagebox.showinfo("ReelBot", "Write some words for this part first.")
+            messagebox.showinfo("ClipCrop", "Write some words for this part first.")
             return
         item = self.build_item()
         if not item["hook"]:

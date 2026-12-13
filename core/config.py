@@ -42,7 +42,7 @@ DEFAULTS = {
     },
 }
 
-DEFAULTS["folders"] = {"output": "", "music": "", "clips": "", "fonts": ""}  # "" = inside the ReelBot folder
+DEFAULTS["folders"] = {"output": "", "music": "", "clips": "", "fonts": ""}  # "" = inside the ClipCrop folder
 
 SECRET_DEFAULTS = {
     "pexels_api_key": "",

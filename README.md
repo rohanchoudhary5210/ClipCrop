@@ -1,35 +1,35 @@
-# ReelBot
+# ClipCrop
 
 Turns weekly scripts (written by Claude or ChatGPT) into finished 9:16 reels with a voiceover, clips, word-by-word captions and music. It can also upload or schedule them on your Facebook Page.
 Everything runs on your laptop. FFmpeg uses the GTX 1650's GPU encoder (NVENC) when it's available.
 
 ## 1. One-time setup (Windows)
 
-1. Unzip this folder somewhere, e.g. `D:\ReelBot`.
-2. Double-click **ReelBot.bat**. This is the only file you need. The first time, it installs everything automatically, then opens the app:
+1. Unzip this folder somewhere, e.g. `D:\ClipCrop`.
+2. Double-click **ClipCrop.bat**. This is the only file you need. The first time, it installs everything automatically, then opens the app:
    - Python 3.12 (if missing) and FFmpeg, using winget
    - the bot's Python packages (in a private `.venv` folder)
    - the offline **Piper** voice (about 80 MB)
-   - a **ReelBot** shortcut on your desktop
-3. After that, double-click the desktop shortcut (or ReelBot.bat again). It opens straight away.
+   - a **ClipCrop** shortcut on your desktop
+3. After that, double-click the desktop shortcut (or ClipCrop.bat again). It opens straight away.
 4. Go to **Settings → Check setup** and fix anything marked ✖.
 
-If it says Python was just installed, close it and double-click ReelBot.bat again.
+If it says Python was just installed, close it and double-click ClipCrop.bat again.
 If FFmpeg was just installed but the app can't find it, restart the PC once.
 
 ### Extra options (run from a command prompt in this folder)
 | Command | What it does |
 |---|---|
-| `ReelBot.bat debug` | opens the app with a console that shows errors (also saved to `error.log`) |
-| `ReelBot.bat make` | makes all new reels without opening the app |
-| `ReelBot.bat auto` | makes and uploads/schedules everything (for Task Scheduler; log: `autorun.log`) |
-| `ReelBot.bat share` | creates **ReelBot_Share.zip** (small): the other person unzips it and double-clicks ReelBot.bat |
-| `ReelBot.bat release` | creates **ReelBot.zip** (~18 MB) to share: `ReelBot.exe` + `Setup - run this first.bat` (downloads FFmpeg with a progress bar). Offline voices are on the app's **Downloads** page |
-| `ReelBot.bat setup` | re-checks and reinstalls anything missing |
+| `ClipCrop.bat debug` | opens the app with a console that shows errors (also saved to `error.log`) |
+| `ClipCrop.bat make` | makes all new reels without opening the app |
+| `ClipCrop.bat auto` | makes and uploads/schedules everything (for Task Scheduler; log: `autorun.log`) |
+| `ClipCrop.bat share` | creates **ClipCrop_Share.zip** (small): the other person unzips it and double-clicks ClipCrop.bat |
+| `ClipCrop.bat release` | creates **ClipCrop.zip** (~18 MB) to share: `ClipCrop.exe` + `Setup - run this first.bat` (downloads FFmpeg with a progress bar). Offline voices are on the app's **Downloads** page |
+| `ClipCrop.bat setup` | re-checks and reinstalls anything missing |
 
 Your `secrets.yaml` (keys and tokens) is never put in either zip, and the release zip uses default settings, not yours.
 
-**Downloads page (in the app):** FFmpeg (required), the offline voice engine, extra English voices and offline Hindi voices. Click ⬇ to download; if you're offline, ReelBot shows a "No internet" message.
+**Downloads page (in the app):** FFmpeg (required), the offline voice engine, extra English voices and offline Hindi voices. Click ⬇ to download; if you're offline, ClipCrop shows a "No internet" message.
 
 ## 2. Folders
 
@@ -42,9 +42,9 @@ Your `secrets.yaml` (keys and tokens) is never put in either zip, and the releas
 | `data\` | your script list and reel status | – |
 | `tools\` | downloaded engines: FFmpeg and the offline voices (Downloads page) | – |
 | `docs\` | guides, `TEST_SCRIPTS.txt`, example scripts | – |
-| `releases\` | zips made by `ReelBot.bat share` / `release` | – |
+| `releases\` | zips made by `ClipCrop.bat share` / `release` | – |
 
-Temporary files (work, thumbnails, stock-clip cache) are kept in `%LOCALAPPDATA%\ReelBot`, not in this folder.
+Temporary files (work, thumbnails, stock-clip cache) are kept in `%LOCALAPPDATA%\ClipCrop`, not in this folder.
 **Settings → Folders → Clear temporary files** frees that space.
 
 ## 3. Weekly routine (about 15 min)
@@ -61,7 +61,7 @@ Temporary files (work, thumbnails, stock-clip cache) are kept in `%LOCALAPPDATA%
 
 - **Voice engine**
   - `edge`: best voice, free, needs internet. Exact word timing for captions.
-  - `piper`: fully offline. ReelBot.bat downloads it with the `en_US-ryan-medium` voice. For other voices, put the `.onnx` + `.onnx.json` files from huggingface.co/rhasspy/piper-voices into `tools\piper\` (or use the Downloads page) and pick them in Settings. Use **Test voice** to hear any voice.
+  - `piper`: fully offline. ClipCrop.bat downloads it with the `en_US-ryan-medium` voice. For other voices, put the `.onnx` + `.onnx.json` files from huggingface.co/rhasspy/piper-voices into `tools\piper\` (or use the Downloads page) and pick them in Settings. Use **Test voice** to hear any voice.
   - `sapi`: fully offline Windows voice (more robotic).
   - `silent`: no voice, for testing the look.
 - **Visuals:** `mixed` alternates your clips and Pexels clips, `pexels` uses stock only, `mine` uses your folder only (offline), `color` uses plain backgrounds.
@@ -82,15 +82,15 @@ Instagram: post manually, or use Meta Business Suite (it can post the same reel 
 
 ## 6. Fully automatic (optional)
 
-Windows **Task Scheduler** → Create Basic Task → weekly → action: start `ReelBot.bat`, arguments: `auto`.
+Windows **Task Scheduler** → Create Basic Task → weekly → action: start `ClipCrop.bat`, arguments: `auto`.
 It makes all new scripts and schedules them. The log is written to `autorun.log`.
 Command line: `python cli.py make | upload | all | list | import file.json`
 
 ## Raw footage: your own voice or video
 
-Record yourself, and ReelBot cuts it into a reel: it finds each script line, keeps your best take, and adds captions and music.
+Record yourself, and ClipCrop cuts it into a reel: it finds each script line, keeps your best take, and adds captions and music.
 
-1. **Install once:** Downloads page → **Raw footage (speech engine + model)**, about 1.7 GB. It only works in the `ReelBot.bat` version, not the `.exe`.
+1. **Install once:** Downloads page → **Raw footage (speech engine + model)**, about 1.7 GB. It only works in the `ClipCrop.bat` version, not the `.exe`.
 2. **Record** yourself reading the script, line by line. If you fluff a line, just say it again: the last take is used.
    - In OBS, check that the **mic is on**. A silent recording can't be used.
    - For **Split**, record the webcam as its own file, next to the screen recording.
@@ -98,7 +98,7 @@ Record yourself, and ReelBot cuts it into a reel: it finds each script line, kee
 3. **New reel** → write or import the script → switch **Faceless → Raw footage**.
 4. **Look → Your recording → Choose** your file, then pick a layout: **My voice**, **Me**, **Screen + face** or **Split**.
 5. **Check the frames.** Each one says *take found*, *take 2 of 3* or **⚠ not found**. Click a frame to switch takes or move its start or end by 0.1 s, and **Preview** to hear it.
-6. **Make reel.** A line marked ⚠ is left out, and ReelBot asks first.
+6. **Make reel.** A line marked ⚠ is left out, and ClipCrop asks first.
 
 To check a recording from the command line: `.venv\Scripts\python cli.py raw-check <recording> <script id>`.
 

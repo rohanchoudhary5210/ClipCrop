@@ -1,14 +1,14 @@
 # Making reels yourself (no Claude Code needed)
 
-Everything is already installed on this PC: Python packages (`.venv`), FFmpeg, the offline Piper voice and a **ReelBot** desktop shortcut.
+Everything is already installed on this PC: Python packages (`.venv`), FFmpeg, the offline Piper voice and a **ClipCrop** desktop shortcut.
 You only need Claude/ChatGPT in a normal browser tab to *write* the scripts. The bot does the rest locally.
 
 ---
 
 ## A. The easy way – the desktop app
 
-Open it: double-click **ReelBot** on the desktop (or `ReelBot.bat` in this folder; the first run installs everything).
-If something looks wrong, run `ReelBot.bat debug` to see errors (they are also saved to `error.log`).
+Open it: double-click **ClipCrop** on the desktop (or `ClipCrop.bat` in this folder; the first run installs everything).
+If something looks wrong, run `ClipCrop.bat debug` to see errors (they are also saved to `error.log`).
 
 ### One reel – **New reel** page (storyboard, opens first)
 Every part of the reel is a frame: **Hook**, each **Line**, and the **Ending**.
@@ -37,12 +37,12 @@ Hindi scripts (Devanagari) automatically use the Hindi voice and Hindi font.
 
 ### Extra voices – **Downloads** page
 FFmpeg (required), the offline voice engine, 17 extra English voices and 3 offline Hindi voices.
-Click **↓ Download** – a bar and percentage show the progress. If you're offline, ReelBot shows a "No internet" message.
+Click **↓ Download** – a bar and percentage show the progress. If you're offline, ClipCrop shows a "No internet" message.
 **Use as default** makes a downloaded voice the default offline voice.
 
 ### Where files go – **Settings → Folders**
 Output, Music, Clips and Fonts can each be moved anywhere (another drive, OneDrive, USB…): **Change…**, **Open**, **Default**.
-The Create and Batch pages also show **Saves to … Change**. Temporary files live in `%LOCALAPPDATA%\ReelBot`
+The Create and Batch pages also show **Saves to … Change**. Temporary files live in `%LOCALAPPDATA%\ClipCrop`
 (**Clear temporary files** frees the space).
 
 ### Get scripts from AI – **Write scripts (AI)** page
@@ -77,7 +77,7 @@ Save the AI's reply as a file, e.g. `scripts\week48.json`, then:
 ```
 
 Other commands: `cli.py upload` (Facebook upload/schedule) and `cli.py all` (make + upload).
-To run fully automatically every week, set up Windows **Task Scheduler** → weekly → start `ReelBot.bat` with the argument `auto`. The log goes to `autorun.log`.
+To run fully automatically every week, set up Windows **Task Scheduler** → weekly → start `ClipCrop.bat` with the argument `auto`. The log goes to `autorun.log`.
 
 ---
 
@@ -110,7 +110,7 @@ You don't need an AI. You can write this JSON yourself in Notepad:
 |---|---|
 | "FFmpeg not found" | Restart the PC once (winget PATH), or run **Check setup**. |
 | Edge voice fails | No internet → switch to `piper` or `sapi`. |
-| Piper error "is not a single codepoint" | The voice file is too new for piper.exe. Use voice files from the Hugging Face revision `e7229f7d33a1` (ReelBot.bat does this). |
+| Piper error "is not a single codepoint" | The voice file is too new for piper.exe. Use voice files from the Hugging Face revision `e7229f7d33a1` (ClipCrop.bat does this). |
 | NVENC error | Settings → Encoder → `libx264`. |
 | Reel failed | Read the error in the list → fix → **Reset** → **Make selected**. |
 | Plain coloured backgrounds | Pick your own files (My files ＋), add a Pexels key, or put clips in `clips\mine\`. |

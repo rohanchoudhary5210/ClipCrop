@@ -1,1 +1,1 @@
-"""ReelBot desktop interface (Tkinter)."""
+"""ClipCrop desktop interface (Tkinter)."""

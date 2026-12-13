@@ -313,7 +313,7 @@ class BatchPage(tk.Frame):
     def apply_style(self):
         ids = set(self.sel())
         if not ids:
-            messagebox.showinfo("ReelBot", "Select one or more reels first.")
+            messagebox.showinfo("ClipCrop", "Select one or more reels first.")
             return
         vals = {k: var.get() for k, var in self.sv.items()}
         vals["bg_files"] = self.bgfiles.files
@@ -347,7 +347,7 @@ class BatchPage(tk.Frame):
         ids, name = set(self.sel()), self.bpreset.get()
         st = presets.load().get(name)
         if not ids or not st:
-            messagebox.showinfo("ReelBot", "Pick a saved style and select one or more reels first.")
+            messagebox.showinfo("ClipCrop", "Pick a saved style and select one or more reels first.")
             return
         # the saved look is added on top; each reel keeps its own per-part settings and words
         library.update_many(ids, lambda s: s.__setitem__("style", dict(s.get("style") or {}, **st)))
@@ -400,7 +400,7 @@ class BatchPage(tk.Frame):
         raw["style"] = self.scripts[sel[0]].get("style")
         item, err = library.clean_item(raw)
         if err:
-            messagebox.showerror("ReelBot", err)
+            messagebox.showerror("ClipCrop", err)
             return
         library.update_many({sel[0]}, lambda s: (s.clear(), s.update(dict(item, id=sel[0], added=s.get("added", "")))))
         self._mark_changed({sel[0]})
@@ -491,7 +491,7 @@ class BatchPage(tk.Frame):
             with open(p, encoding="utf-8") as f:
                 items, errs = library.parse_pasted(f.read())
         except Exception as e:
-            messagebox.showerror("ReelBot", f"Could not read that file:\n{e}")
+            messagebox.showerror("ClipCrop", f"Could not read that file:\n{e}")
             return
         self._import(items, errs, p)
 
@@ -500,7 +500,7 @@ class BatchPage(tk.Frame):
         if d:
             items, errs = library.load_folder(d)
             if not items:
-                messagebox.showinfo("ReelBot", "No scripts found in .json / .txt files in that folder.")
+                messagebox.showinfo("ClipCrop", "No scripts found in .json / .txt files in that folder.")
                 return
             self._import(items, errs, d)
 
@@ -513,12 +513,12 @@ class BatchPage(tk.Frame):
     def import_paste(self):
         raw = self.pph.get()
         if not raw:
-            messagebox.showinfo("ReelBot", "Paste your JSON first. Click 'Copy template' to get the format.")
+            messagebox.showinfo("ClipCrop", "Paste your JSON first. Click 'Copy template' to get the format.")
             return
         try:
             items, errs = library.parse_pasted(raw)
         except Exception as e:
-            messagebox.showerror("ReelBot", f"That isn't valid JSON:\n{e}")
+            messagebox.showerror("ClipCrop", f"That isn't valid JSON:\n{e}")
             return
         self.pph.set("")
         self.paste.pack_forget()
@@ -528,7 +528,7 @@ class BatchPage(tk.Frame):
     def make_selected(self):
         ids = self.sel()
         if not ids:
-            messagebox.showinfo("ReelBot", "Select one or more reels first (or use Make all new).")
+            messagebox.showinfo("ClipCrop", "Select one or more reels first (or use Make all new).")
             return
         self.app.run_make(ids)
 
@@ -545,7 +545,7 @@ class BatchPage(tk.Frame):
 
     def delete(self):
         ids = self.sel()
-        if ids and messagebox.askyesno("ReelBot", f"Delete {len(ids)} script(s) from the list?\n"
+        if ids and messagebox.askyesno("ClipCrop", f"Delete {len(ids)} script(s) from the list?\n"
                                                   "(Videos already in the output folder are kept.)"):
             library.delete_many(ids)
             self.refresh()

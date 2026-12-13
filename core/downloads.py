@@ -1,4 +1,4 @@
-"""Things ReelBot can download when needed: FFmpeg (required), Piper offline voice engine, extra voices."""
+"""Things ClipCrop can download when needed: FFmpeg (required), Piper offline voice engine, extra voices."""
 import importlib.util
 import os
 import shutil
@@ -51,8 +51,8 @@ COMPONENTS = [
       "desc": v[2] + (" - used automatically for Hindi scripts" if v[1] == "hi" else "")}
      for k, v in VOICES.items() if k != "en_US-ryan-medium"] + [
     {"id": "raw", "name": "Raw footage (speech engine + model)", "size": "≈ 1.7 GB", "group": "Raw footage",
-     "desc": "Lets ReelBot find each script line in your own recording (New reel → Raw footage).",
-     "unavailable": "Needs ReelBot.bat" if getattr(sys, "frozen", False) else ""},
+     "desc": "Lets ClipCrop find each script line in your own recording (New reel → Raw footage).",
+     "unavailable": "Needs ClipCrop.bat" if getattr(sys, "frozen", False) else ""},
 ]
 
 
@@ -77,7 +77,7 @@ def installed(cid):
     if cid.startswith("voice:"):
         return os.path.exists(voice_path(cid[6:])) and os.path.exists(voice_path(cid[6:]) + ".json")
     if cid == "raw":
-        importlib.invalidate_caches()  # see a package pip installed while ReelBot was running
+        importlib.invalidate_caches()  # see a package pip installed while ClipCrop was running
         return importlib.util.find_spec("faster_whisper") is not None
     return False
 
@@ -184,9 +184,9 @@ def _voice(name, progress, part):
 
 
 def _install_raw(progress):
-    """pip-install the speech engine into ReelBot's own Python, then load the model once so it downloads."""
+    """pip-install the speech engine into ClipCrop's own Python, then load the model once so it downloads."""
     if getattr(sys, "frozen", False):
-        raise RuntimeError("Raw footage needs the ReelBot.bat version of ReelBot (the .exe can't add Python packages).")
+        raise RuntimeError("Raw footage needs the ClipCrop.bat version of ClipCrop (the .exe can't add Python packages).")
     from .raw.transcribe import DEFAULT_MODEL
 
     no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0)

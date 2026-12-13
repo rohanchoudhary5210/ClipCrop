@@ -1,19 +1,19 @@
 @echo off
-rem ReelBot - first-time setup. Downloads what ReelBot needs, makes a desktop shortcut, starts ReelBot.
+rem ClipCrop - first-time setup. Downloads what ClipCrop needs, makes a desktop shortcut, starts ClipCrop.
 setlocal
 cd /d "%~dp0"
-title ReelBot - first time setup
+title ClipCrop - first time setup
 set "CURL=%SystemRoot%\System32\curl.exe"
 set "TAR=%SystemRoot%\System32\tar.exe"
-set "FFZIP=%TEMP%\reelbot_ffmpeg.zip"
-set "FFTMP=%TEMP%\reelbot_ffmpeg"
+set "FFZIP=%TEMP%\clipcrop_ffmpeg.zip"
+set "FFTMP=%TEMP%\clipcrop_ffmpeg"
 
 echo.
 echo  ===========================================================
-echo                ReelBot  -  first time setup
+echo                ClipCrop  -  first time setup
 echo  ===========================================================
 echo.
-echo   This downloads what ReelBot needs to make videos
+echo   This downloads what ClipCrop needs to make videos
 echo   (about 115 MB). Please keep this window open.
 echo.
 
@@ -52,7 +52,7 @@ del /q "%FFZIP%" >nul 2>nul
 if not errorlevel 1 goto ff_unpack
 echo.
 echo   X  The download failed. Check your internet and run this file again.
-echo      ^(You can also download FFmpeg later inside ReelBot: Downloads page.^)
+echo      ^(You can also download FFmpeg later inside ClipCrop: Downloads page.^)
 pause
 exit /b 1
 :ff_unpack
@@ -66,7 +66,7 @@ for /r "%FFTMP%" %%F in (ffmpeg.exe ffprobe.exe) do if exist "%%F" copy /y "%%F"
 rmdir /s /q "%FFTMP%" >nul 2>nul
 del /q "%FFZIP%" >nul 2>nul
 if not exist "tools\ffmpeg\ffmpeg.exe" (
-  echo   X  Unpacking failed. Run this file again, or use ReelBot's Downloads page.
+  echo   X  Unpacking failed. Run this file again, or use ClipCrop's Downloads page.
   pause
   exit /b 1
 )
@@ -75,17 +75,17 @@ echo        OK - FFmpeg installed.
 echo.
 
 rem ---------- 3. shortcut ----------
-echo  [3/3] Creating a ReelBot shortcut on your desktop...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\ReelBot.lnk'); $s.TargetPath='%~dp0ReelBot.exe'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%~dp0ReelBot.exe,0'; $s.Save()" >nul 2>nul
+echo  [3/3] Creating a ClipCrop shortcut on your desktop...
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\ClipCrop.lnk'); $s.TargetPath='%~dp0ClipCrop.exe'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%~dp0ClipCrop.exe,0'; $s.Save()" >nul 2>nul
 echo        OK.
 echo.
 echo  ===========================================================
-echo   Setup complete!  ReelBot is starting now.
+echo   Setup complete!  ClipCrop is starting now.
 echo.
-echo   Next time: double-click ReelBot on your desktop.
+echo   Next time: double-click ClipCrop on your desktop.
 echo   Optional extras (offline voices, Hindi offline voice):
-echo   open ReelBot - "Downloads" in the left menu.
+echo   open ClipCrop - "Downloads" in the left menu.
 echo  ===========================================================
 echo.
-start "" "%~dp0ReelBot.exe"
+start "" "%~dp0ClipCrop.exe"
 timeout /t 8

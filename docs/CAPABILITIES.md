@@ -1,4 +1,4 @@
-# What ReelBot can and can't do
+# What ClipCrop can and can't do
 
 ## ✅ What it does
 
@@ -18,9 +18,9 @@
 | Edit & redo | Edit any script in the app and re-render it |
 | Captions file | A `.txt` with the post caption + hashtags next to each video |
 | Facebook auto-post | Publish now, or schedule across your chosen times (e.g. 13:00 and 19:30 IST) |
-| Full automation | `ReelBot.bat auto` + Windows Task Scheduler |
+| Full automation | `ClipCrop.bat auto` + Windows Task Scheduler |
 | Prompt builder | Generates the exact prompt to paste into Claude/ChatGPT |
-| Your own recording (Raw footage) | Finds each script line in your recording and keeps the last take. Layouts: My voice (your voice over clips), Me, Screen + face, Split. Captions use your script's spelling. Needs the Raw footage download (≈ 1.7 GB, `ReelBot.bat` version only). |
+| Your own recording (Raw footage) | Finds each script line in your recording and keeps the last take. Layouts: My voice (your voice over clips), Me, Screen + face, Split. Captions use your script's spelling. Needs the Raw footage download (≈ 1.7 GB, `ClipCrop.bat` version only). |
 | AI agents make batches | Antigravity or Claude Code, opened in this folder, follow `AGENTS.md`: write the scripts, import them and make the reels |
 
 ## ❌ What it does NOT do

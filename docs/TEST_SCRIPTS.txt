@@ -1,9 +1,9 @@
 =====================================================================
- ReelBot - TEST FILE for audio + video
+ ClipCrop - TEST FILE for audio + video
 =====================================================================
 
 HOW TO USE
- 1. Open ReelBot (desktop icon or ReelBot.bat).
+ 1. Open ClipCrop (desktop icon or ClipCrop.bat).
  2. Reels tab -> "+ Paste scripts".
  3. Copy EVERYTHING between the two lines of ##### below, paste, click Import.
     (Or click "Load .json file..." and choose this file - extra text is ignored.)
@@ -23,21 +23,21 @@ WHAT EACH TEST CHECKS
   {
     "hook": "Test one. Can you hear this voice clearly?",
     "lines": [
-      "This is a test reel made by ReelBot.",
+      "This is a test reel made by ClipCrop.",
       "Every word should light up in yellow as I speak.",
       "The background should slowly zoom and change on each line.",
       "Soft music should play under my voice."
     ],
     "cta": "If you can see and hear this, everything works",
     "keywords": ["city night", "technology", "nature"],
-    "caption": "ReelBot test one #test"
+    "caption": "ClipCrop test one #test"
   },
   {
     "hook": "Quick test",
     "lines": ["One. Two. Three.", "Audio and video are working."],
     "cta": "Done",
     "keywords": ["abstract"],
-    "caption": "ReelBot quick test #test"
+    "caption": "ClipCrop quick test #test"
   },
   {
     "hook": "यह एक हिंदी टेस्ट वीडियो है",
@@ -48,7 +48,7 @@ WHAT EACH TEST CHECKS
     ],
     "cta": "ऐसे ही और वीडियो के लिए फॉलो करें",
     "keywords": ["india", "city", "sunset"],
-    "caption": "ReelBot Hindi test #hindi #test"
+    "caption": "ClipCrop Hindi test #hindi #test"
   },
   {
     "hook": "Five numbers to test caption timing",

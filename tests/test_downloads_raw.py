@@ -37,5 +37,5 @@ def test_install_failure_shows_pip_output(monkeypatch):
 
 def test_frozen_exe_cannot_install(monkeypatch):
     monkeypatch.setattr(downloads.sys, "frozen", True, raising=False)
-    with pytest.raises(RuntimeError, match="ReelBot.bat"):
+    with pytest.raises(RuntimeError, match="ClipCrop.bat"):
         downloads.install("raw")

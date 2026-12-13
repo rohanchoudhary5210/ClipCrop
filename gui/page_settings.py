@@ -85,7 +85,7 @@ class SettingsPage(tk.Frame):
         self._row(p, "Show hook title on top", lambda f: Toggle(f, var("show_hook_text", "b")))
 
         # Folders
-        p = self._head("Folders", "Where ReelBot saves reels and looks for your music, clips and fonts. "
+        p = self._head("Folders", "Where ClipCrop saves reels and looks for your music, clips and fonts. "
                                   "Pick any folder - another drive, OneDrive, a USB stick…")
         self.folder_rows = {}
         for key, (name, _) in app.FOLDERS.items():
@@ -104,7 +104,7 @@ class SettingsPage(tk.Frame):
         app._folder_listeners.append(self._paint_folders)
         self._paint_folders()
         label(p, "Temporary files (work, thumbnails, stock-clip cache) are kept in your Windows app-data folder, "
-                 "not in the ReelBot folder.", muted=True, size=9, wraplength=560).pack(anchor="w", pady=(10, 0))
+                 "not in the ClipCrop folder.", muted=True, size=9, wraplength=560).pack(anchor="w", pady=(10, 0))
         b = tk.Frame(p, bg=C["card"])
         b.pack(anchor="w", pady=(8, 0))
         Btn(b, "Clear temporary files", self.clear_temp, small=True, icon="delete").pack(side="left")
@@ -430,14 +430,14 @@ class SettingsPage(tk.Frame):
         def work():
             res = []
             f = ff.find("ffmpeg")
-            res.append((True if f else False, "FFmpeg (video engine)", f or "missing - double-click ReelBot.bat"))
+            res.append((True if f else False, "FFmpeg (video engine)", f or "missing - double-click ClipCrop.bat"))
             if f:
                 res.append((True, "Video encoder", ff.pick_encoder(cfg.get("encoder", "auto"))))
             try:
                 import edge_tts  # noqa: F401
                 res.append((True, "Edge voice", "installed (needs internet)"))
             except ImportError:
-                res.append((False, "Edge voice", "missing - double-click ReelBot.bat"))
+                res.append((False, "Edge voice", "missing - double-click ClipCrop.bat"))
             exe = os.path.join(paths.BASE, cfg["piper_exe"])
             mdl = os.path.join(paths.BASE, cfg["piper_model"])
             ok = os.path.exists(exe) and os.path.exists(mdl)
