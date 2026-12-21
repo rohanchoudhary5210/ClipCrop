@@ -14,7 +14,7 @@ Har task ke baad ye file update hoti hai.
 | 3 | `cli.py studio-render <folder>`: HyperFrames render → `output\` mein MP4 + .txt + .srt, status `made` | 710218d | 3 tests; asli render 1080x1920, awaaz ke saath |
 | 4 | Agent runner: Studio prompt, har event aage bhejna, `--continue` / `-c` se resume | c8b97e9 | 11 tests pass |
 | 5 | Session: AI chalao, phir har project render; ek fail ho to baaki chalte rahein | 63e1ac8 | 6 tests pass |
-| 6 | Studio window: local server (sirf 127.0.0.1, key ke saath), page (tabs, scene strip, arrows, agents, log, Finish), HyperFrames Studio iframe mein (proxy se) | (is commit mein) | 7 tests; Browser pane mein page aur HyperFrames Studio khule |
+| 6 | Studio window: local server (sirf 127.0.0.1, key ke saath), page (tabs, scene strip, arrows, agents, log, Finish), HyperFrames Studio iframe mein (proxy se) | aea2f76 | 7 tests; Browser pane mein page aur HyperFrames Studio khule |
 
 ## Baaki hai
 
