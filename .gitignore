@@ -14,4 +14,4 @@ selftest.log
 .superpowers/
 .pytest_cache/
 inbox/
-studio/
+/studio/

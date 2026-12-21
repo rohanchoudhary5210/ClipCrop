@@ -10,6 +10,10 @@
   python cli.py timings <script-id | inbox file.json> [out.json]
                           -> make only the voice and save when each part and word is spoken, so a coded
                              animation (Manim / HyperFrames / Remotion) can be made to the exact length
+  python cli.py studio-prepare inbox\file.json
+                          -> one Studio (HyperFrames) project per script, printed one folder per line
+  python cli.py studio-render <studio folder>
+                          -> render a Studio project into the output folder
 """
 import sys
 
@@ -68,3 +72,13 @@ if cmd == "timings":
         print("Saved", sys.argv[3])
     else:
         print(text)
+
+if cmd == "studio-prepare":
+    from core import config
+    from core.studio import project
+    items, errs = library.parse_pasted(open(sys.argv[2], encoding="utf-8").read())
+    if errs or not items:
+        sys.exit("Can't prepare: " + ("; ".join(errs) or "no scripts in the file"))
+    cfg = config.load_config()
+    for it in items:
+        print(project.prepare(it, cfg, log=lambda m: print(m, file=sys.stderr)))
