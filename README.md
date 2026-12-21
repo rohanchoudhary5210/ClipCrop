@@ -102,6 +102,12 @@ Record yourself, and ClipCrop cuts it into a reel: it finds each script line, ke
 
 To check a recording from the command line: `.venv\Scripts\python cli.py raw-check <recording> <script id>`.
 
+## Claude MCP server
+
+`mcp_server.py` lets Claude import scripts, make reels and check status as tools (no upload tool, on purpose).
+Install once: `.venv\Scripts\python -m pip install -r requirements-mcp.txt`. Claude Code picks it up from `.mcp.json`
+when opened in this folder. For Claude Desktop, add the same entry with full paths to `claude_desktop_config.json`.
+
 ## 7. Tips
 
 - Keep reels 20–35 seconds. Retention matters more than length.

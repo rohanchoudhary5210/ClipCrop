@@ -10,6 +10,7 @@ from tkinter import filedialog, font as tkfont, messagebox, ttk
 
 from core import config, downloads, ff, fonts, library, paths, pipeline, thumbs
 from gui.page_batch import BatchPage
+from gui.page_coded import CodedPage
 from gui.page_create import CreatePage
 from gui.page_downloads import DownloadsPage
 from gui.page_misc import HelpPage, PromptPage
@@ -19,7 +20,7 @@ from gui.widgets import C, F, FM, Btn, icon_label, install_wheel, label, voice_c
 
 APP_NAME = "ClipCrop"
 NAV = [("create", "video", "New reel"), ("batch", "list", "Batch"), ("prompt", "edit", "Write scripts"),
-       ("downloads", "download", "Downloads"), ("settings", "settings", "Settings")]
+       ("coded", "video", "Coded reel"), ("downloads", "download", "Downloads"), ("settings", "settings", "Settings")]
 COMMON_FONTS = ["Arial Black", "Impact", "Segoe UI Black", "Bahnschrift", "Nirmala UI", "Arial", "Verdana",
                 "Montserrat", "Montserrat Black", "Bebas Neue", "Anton", "Poppins", "Roboto"]
 
@@ -78,7 +79,8 @@ class App(tk.Tk):
 
         self.pages = {"create": CreatePage(self.pages_box, self), "batch": BatchPage(self.pages_box, self),
                       "prompt": PromptPage(self.pages_box, self), "settings": SettingsPage(self.pages_box, self),
-                      "downloads": DownloadsPage(self.pages_box, self), "help": HelpPage(self.pages_box, self)}
+                      "downloads": DownloadsPage(self.pages_box, self), "help": HelpPage(self.pages_box, self),
+                      "coded": CodedPage(self.pages_box, self)}
         install_wheel(self)
         self.show("create")
         self._badge()
