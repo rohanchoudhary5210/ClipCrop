@@ -80,9 +80,46 @@ class PromptPage(tk.Frame):
         ttk.Checkbutton(row, text="Coded animations", variable=self.coded).pack(side="left", padx=(0, 8))
         self.go = Btn(row, "Make with AI", self._agent_toggle, kind="primary")
         self.go.pack(side="left")
+        row2 = tk.Frame(k.body, bg=C["card"])
+        row2.pack(fill="x", pady=(6, 0))
+        self.studio, self.live = tk.BooleanVar(value=False), tk.BooleanVar(value=True)
+        ttk.Checkbutton(row2, text="Studio reel (HyperFrames, edit it yourself)", variable=self.studio,
+                        command=self._studio_switch).pack(side="left")
+        self.live_box = ttk.Checkbutton(row2, text="Live dekho", variable=self.live, state="disabled")
+        self.live_box.pack(side="left", padx=(12, 0))
+        self.open_studio = Btn(row2, "Studio mein kholo", self._studio_open)
         self.agent_log = text_box(k.body, 7, mono=True)
         self.agent_log.pack(fill="x", pady=(8, 0))
-        self._proc = None
+        self._proc, self._session, self._studio_url = None, None, None
+
+    def _studio_switch(self):
+        self.live_box.configure(state="normal" if self.studio.get() else "disabled")
+
+    def _studio_open(self):
+        from core.studio import server
+        if self._session is None:
+            return
+        if not self._studio_url:
+            self._studio_url = server.serve(self._session)
+        server.open_window(self._studio_url)
+
+    def _studio_event(self, e):
+        if e["type"] == "log":
+            self._agent_say(e["text"])
+        elif e["type"] == "state" and e["state"] in ("done", "failed", "stopped"):
+            self._agent_done(e["state"] == "done")
+            self.open_studio.pack(side="left", padx=(12, 0))
+        elif e["type"] == "rendered":
+            self._agent_say(f"Video taiyaar: {e['video']}")
+
+    def _studio_start(self, agent, req):
+        from core.studio.session import Session
+        self._session, self._studio_url = Session(agent, req, self.live.get()), None
+        self._session.subscribe(lambda e: self.app.call(lambda e=e: self._studio_event(e)))
+        self._proc = self._session  # Stop stops the session
+        self._session.start()
+        if self.live.get():
+            self._studio_open()
 
     def _agent_say(self, msg):
         self.agent_log.insert("end", msg + "\n")
@@ -90,6 +127,9 @@ class PromptPage(tk.Frame):
 
     def _agent_toggle(self):
         if self._proc is not None:  # running: Stop
+            if self._session is not None and self._proc is self._session:
+                self._session.stop()
+                return
             ai_agent.stop(self._proc)
             self._agent_say("Stopped.")
             return
@@ -100,6 +140,10 @@ class PromptPage(tk.Frame):
         self.agent_log.delete("1.0", "end")
         self._agent_say(f"{ai_agent.NAMES[agent]} is working on: {req}  (this can take several minutes)")
         self.go.configure(text="Stop")
+        self.open_studio.pack_forget()
+        if self.studio.get():
+            self._studio_start(agent, req)
+            return
         self._proc = False  # running, process not started yet
         say = lambda m: self.app.call(lambda m=m: self._agent_say(m))
 
@@ -174,6 +218,14 @@ Open this ClipCrop folder in Antigravity or Claude Code and ask, for example:
      "Make 7 reels about MCP for beginners, in Hinglish, energetic."
 The agent reads AGENTS.md in this folder: it writes the scripts with whatever writing skills it has, saves them in
 inbox\\, imports them and makes the videos. They appear on the Batch page, and the videos in output\\."""),
+
+    ("Studio reels  (watch the AI build it, edit it yourself)", """\
+On the Prompt page, in "Make reels with AI", tick Studio reel. The AI builds a HyperFrames project for each reel
+(one scene per script part) and ClipCrop renders it into output\\ when the AI is done.
+  •  Live dekho: a Studio window opens at once. Coloured arrows show which scene each AI helper is working on.
+  •  Edit anything yourself in the Studio (text, colours, timing). Your edit pauses the AI; press Resume when done.
+  •  Finish renders the reel again after your edits.
+  •  Never press HyperFrames' Share button: it puts the video online."""),
 
     ("JSON format", """\
 [{"hook": "...", "lines": ["...", "..."], "cta": "...", "keywords": ["..."], "caption": "...",

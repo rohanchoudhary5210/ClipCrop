@@ -20,13 +20,19 @@ Har task ke baad ye file update hoti hai.
 
 | # | Kaam | Stage |
 |---|------|-------|
-| 7 | "Make with AI" card par **Studio reel** + **Live dekho**; AGENTS.md "Studio" section; Help page; Claude ke saath asli end-to-end test | 1 |
+| 7 | **Aadha hua:** card par Studio reel + Live dekho, AGENTS.md "Studio" section aur Help page likh diye (commit ho gaye). **Baaki:** Claude ke saath asli end-to-end run, Edge window mein HyperFrames preview check, phir pura test suite | 1 |
 | 8 | Asli rangin arrows (`.activity.jsonl` + AI ke file edits se); Antigravity helpers check | 2 |
 | 9 | Pause / Resume; tumhara edit dikhte hi AI apne aap ruke | 2 |
 | 10 | Scene lambi karna (+0.5 s / −0.5 s), voice ke saath sync | 2 |
 | 11 | Library panel (photos, music, sounds) | 3 |
 | 12 | "AI se bolo" (Studio selection ke saath), queue, music beats | 3 |
 | — | Aakhir mein poore branch ka review aur fixes | — |
+
+## Kal yahan se shuru
+
+1. Task 7 ka end-to-end run: Prompt page → Make reels with AI → "Studio reel" + "Live dekho" tick → "1 Hinglish reel, 15 seconds, what is an API".
+2. Check: window khule, scenes bharein, run ke baad `output\` mein MP4 + .txt + .srt aaye, library mein `made`.
+3. Phir Task 8 se aage.
 
 ## Dhyan dene wali baatein
 

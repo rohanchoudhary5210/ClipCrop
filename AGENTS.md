@@ -76,6 +76,27 @@ that part's background. ClipCrop still adds the voice, captions and music on top
    `"backgrounds": ["C:\\...\\part0.mp4", ...], "zooms": ["off", ...]` (zoom off keeps the animation steady).
    Then import and make as usual. Don't change the script's text or voice after step 2, or the timing changes.
 
+## Studio (HyperFrames reels Rohan can watch and edit)
+
+When the prompt says "section 'Studio'":
+
+1. Write the scripts as JSON into `inbox\<date>-<topic>.json` (same format as "Make reels").
+2. Run `.venv\Scripts\python cli.py studio-prepare inbox\<file>.json`. It prints one project folder per script
+   (`studio\<date>-<id>\`) with `voice.wav`, `timings.json` (when each part and word is spoken), `index.html`
+   and one empty scene per part: `compositions\scene01.html`, `scene02.html`, ...
+3. Animate each scene: edit only `compositions\sceneNN.html` inside the printed folders. Keep the
+   `<template>`, its `data-composition-id` and `data-duration`, and register the GSAP timeline in
+   `window.__timelines["sceneNN"]`. Time word pops to `timings.json` (`words[].at` is seconds from the part's start).
+   Portrait 1080x1920. Don't edit `index.html`, `voice.wav` or `timings.json`.
+4. Re-read a scene file right before you change it: Rohan may have edited it in the Studio.
+5. Don't render and don't run `hyperframes render`: ClipCrop renders every project when you finish.
+   Never press or call HyperFrames "Share" (it puts the video online).
+6. Helpers: you may split the work between up to 4 helpers named `script`, `motion`, `sound`, `review`.
+   Before working on a scene, append one line to `<project>\.activity.jsonl`:
+   `{"project": "<folder name>", "agent": "motion", "scene": 2, "doing": "kinetic title"}`
+   (agent is your helper name, or `main`). ClipCrop draws an arrow on that scene for it.
+   Antigravity: if helpers can't run headless, do it all as one agent and use `main`.
+
 ## Rules
 
 - Never open, print or commit `secrets.yaml` (API keys). Never commit `data\`, `output\`, `inbox\` or `.venv\`.
