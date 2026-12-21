@@ -25,7 +25,7 @@ def studio(monkeypatch, tmp_path):
                 {"part": 1, "text": script["lines"][0], "start": 2.0, "end": 5.5, "duration": 3.5,
                  "words": [{"text": "plug", "at": 0.6, "end": 1.0}]}]
 
-    monkeypatch.setattr(render, "line_timings", fake_timings)
+    monkeypatch.setattr(project.reel_render, "line_timings", fake_timings)
     return calls
 
 
@@ -64,3 +64,51 @@ def test_prepare_saves_timings_and_script(studio):
     t = json.load(open(os.path.join(folder, "timings.json"), encoding="utf-8"))
     s = json.load(open(os.path.join(folder, "script.json"), encoding="utf-8"))
     assert t[1]["words"][0]["text"] == "plug" and s["id"] == library.make_id(ITEM)
+
+
+@pytest.fixture
+def made(studio, monkeypatch, tmp_path):
+    monkeypatch.setattr(paths, "OUTPUT", str(tmp_path / "out"))
+    os.makedirs(paths.OUTPUT)
+    seen = {}
+
+    def fake_run(cmd, cwd=None, env=None, **kw):
+        seen.update(cmd=cmd, cwd=cwd, env=env)
+        out = cmd[cmd.index("-o") + 1]
+        os.makedirs(os.path.dirname(os.path.join(cwd, out)), exist_ok=True)
+        open(os.path.join(cwd, out), "wb").write(b"mp4")
+        return project.subprocess.CompletedProcess(cmd, seen.get("code", 0), "hf said no", "")
+
+    def fake_ff(args, cwd=None):
+        open(args[-1], "wb").write(b"final")
+
+    monkeypatch.setattr(project.subprocess, "run", fake_run)
+    monkeypatch.setattr(project.ff, "run", fake_ff)
+    monkeypatch.setattr(project.ff, "duration", lambda p: 5.5)
+    return seen
+
+
+def test_render_runs_hyperframes_without_telemetry(made):
+    folder = project.prepare(ITEM, {})
+    out = project.render(folder)
+    assert made["env"]["HYPERFRAMES_NO_TELEMETRY"] == "1"
+    assert made["cwd"] == folder and "render" in made["cmd"] and "-o" in made["cmd"]
+    assert os.path.dirname(out) == paths.OUTPUT and out.endswith("_" + library.make_id(ITEM) + ".mp4")
+
+
+def test_finish_writes_caption_srt_and_marks_made(made):
+    folder = project.prepare(ITEM, {})
+    out = project.finish(folder)
+    assert open(out[:-4] + ".txt", encoding="utf-8").read().strip() == "MCP #ai"
+    srt = open(out[:-4] + ".srt", encoding="utf-8").read()
+    assert "MCP" in srt and "00:00:02,600" in srt  # "plug" said 0.6 s into part 2, which starts at 2.0
+    st = library.load_state()[library.make_id(ITEM)]
+    assert st["status"] == "made" and st["video"] == out
+
+
+def test_render_failure_keeps_status_studio(made):
+    folder = project.prepare(ITEM, {})
+    made["code"] = 1
+    with pytest.raises(RuntimeError, match="hf said no"):
+        project.finish(folder)
+    assert library.get_status(library.load_state(), library.make_id(ITEM)) == "studio"

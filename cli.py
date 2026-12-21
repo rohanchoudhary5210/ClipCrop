@@ -82,3 +82,7 @@ if cmd == "studio-prepare":
     cfg = config.load_config()
     for it in items:
         print(project.prepare(it, cfg, log=lambda m: print(m, file=sys.stderr)))
+
+if cmd == "studio-render":
+    from core.studio import project
+    print(project.finish(sys.argv[2]))

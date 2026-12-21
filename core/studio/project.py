@@ -4,8 +4,10 @@ import datetime
 import json
 import os
 import re
+import subprocess
 
-from .. import library, paths, render
+from .. import captions, downloads, ff, library, paths
+from .. import render as reel_render
 
 
 def _scene_id(n):
@@ -104,7 +106,7 @@ def prepare(item, cfg, log=print):
     script = dict(item, id=sid)
     folder = os.path.join(paths.STUDIO, f"{datetime.date.today().isoformat()}-{sid}")
     os.makedirs(os.path.join(folder, "compositions"), exist_ok=True)
-    parts = render.line_timings(script, cfg, {}, log=log, voice_out=os.path.join(folder, "voice.wav"))
+    parts = reel_render.line_timings(script, cfg, {}, log=log, voice_out=os.path.join(folder, "voice.wav"))
     _write_json(os.path.join(folder, "timings.json"), parts)
     _write_json(os.path.join(folder, "script.json"), script)
     for p in parts:
@@ -126,3 +128,43 @@ def scenes(folder):
     text = {p["part"] + 1: p["text"] for p in parts}
     return [{"n": int(n), "file": f, "start": float(s), "duration": float(d), "text": text.get(int(n), "")}
             for f, n, s, d in _LAYER.findall(html)]
+
+
+def hf_env():
+    """HyperFrames sends usage stats unless told not to."""
+    return dict(os.environ, HYPERFRAMES_NO_TELEMETRY="1")
+
+
+def _sid(folder):
+    return json.load(open(os.path.join(folder, "script.json"), encoding="utf-8"))["id"]
+
+
+def render(folder, log=print):
+    """Render the project with HyperFrames, then make a phone-ready MP4 in the output folder."""
+    raw = os.path.join("renders", "out.mp4")
+    log("Rendering the Studio reel (a few minutes)…")
+    r = subprocess.run([downloads.node_tool("hyperframes"), "render", "--quiet", "-o", raw, "."], cwd=folder,
+                       env=hf_env(), capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if r.returncode != 0:
+        raise RuntimeError("HyperFrames render failed: " + ((r.stdout or "") + (r.stderr or ""))[-600:])
+    out = os.path.join(paths.OUTPUT, f"{datetime.date.today().strftime('%Y%m%d')}_{_sid(folder)}.mp4")
+    ff.run(["-i", os.path.join(folder, raw), "-c:v", "libx264", "-preset", "slow", "-crf", "22",
+            "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out])
+    log(f"Saved {out}")
+    return out
+
+
+def finish(folder, log=print):
+    """Render, write the caption .txt and .srt next to the video, and mark the script made."""
+    out = render(folder, log)
+    script = json.load(open(os.path.join(folder, "script.json"), encoding="utf-8"))
+    parts = json.load(open(os.path.join(folder, "timings.json"), encoding="utf-8"))
+    with open(out[:-4] + ".txt", "w", encoding="utf-8") as f:
+        f.write((script.get("caption") or script["hook"]) + "\n")
+    words = [{"text": w["text"], "start": p["start"] + w["at"], "end": p["start"] + w["end"], "seg": p["part"]}
+             for p in parts for w in p["words"]]
+    captions.build_srt(words, [(p["start"], p["end"]) for p in parts], {}, out[:-4] + ".srt")
+    library.set_state(script["id"], status="made", video=out, error="", duration=round(ff.duration(out), 1),
+                      made_at=datetime.datetime.now().isoformat(timespec="seconds"))
+    return out
