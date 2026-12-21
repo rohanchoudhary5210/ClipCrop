@@ -1,4 +1,5 @@
-"""Things ClipCrop can download when needed: FFmpeg (required), Piper offline voice engine, extra voices."""
+"""Things ClipCrop can download when needed: FFmpeg (required), Piper offline voice engine, extra voices,
+the raw-footage speech engine, and coded-animation tools (Manim, HyperFrames, Remotion)."""
 import importlib.util
 import os
 import shutil
@@ -53,7 +54,57 @@ COMPONENTS = [
     {"id": "raw", "name": "Raw footage (speech engine + model)", "size": "≈ 1.7 GB", "group": "Raw footage",
      "desc": "Lets ClipCrop find each script line in your own recording (New reel → Raw footage).",
      "unavailable": "Needs ClipCrop.bat" if getattr(sys, "frozen", False) else ""},
+    {"id": "manim", "name": "Manim (3Blue1Brown)", "size": "≈ 100 MB", "group": "Coded animations",
+     "desc": "Maths, graphs and diagram animations written in Python. An AI writes the code (see AGENTS.md).",
+     "unavailable": "Needs ClipCrop.bat" if getattr(sys, "frozen", False) else ""},
+    {"id": "hyperframes", "name": "HyperFrames (HeyGen)", "size": "≈ 150 MB", "group": "Coded animations",
+     "desc": "Text and UI motion written as HTML, rendered to video.",
+     "unavailable": "" if shutil.which("npm") else "Needs Node.js"},
+    {"id": "remotion", "name": "Remotion", "size": "≈ 300 MB", "group": "Coded animations",
+     "desc": "Video designs written in React. Free for individuals and teams of up to 3 (see remotion.dev/license).",
+     "unavailable": "" if shutil.which("npm") else "Needs Node.js"},
+    {"id": "rapier", "name": "3D physics for Remotion (react-three-rapier)", "size": "≈ 60 MB", "needs": "remotion",
+     "group": "Coded animations", "desc": "Falling, bouncing, colliding 3D objects inside Remotion videos.",
+     "unavailable": "" if shutil.which("npm") else "Needs Node.js"},
+    {"id": "librosa", "name": "librosa - music beats", "size": "≈ 60 MB", "group": "Coded animations",
+     "desc": "Finds the beats in a music track, so animations can hit them.",
+     "unavailable": "Needs ClipCrop.bat" if getattr(sys, "frozen", False) else ""},
+    {"id": "opuscar", "name": "Lemo-Opuscar - 99 film styles", "size": "≈ 150 MB", "group": "Animation styles (for AI)",
+     "desc": "Style recipes an AI follows to make films in code. Its style texts are non-commercial (CC BY-NC)."},
+    {"id": "pixelfx", "name": "pixelfx - 244 pixel art effects", "size": "≈ 15 MB", "group": "Animation styles (for AI)",
+     "desc": "Small pixel-art effect programs, plus a skill to make new ones."},
+    {"id": "shotcraft", "name": "video-shotcraft - shot recipes", "size": "≈ 55 MB", "group": "Animation styles (for AI)",
+     "desc": "124 cinematic shot recipes for Remotion, with beat sync and sound design."},
+    {"id": "ghosteditor", "name": "ghost-editor - video editing skill", "size": "≈ 35 MB",
+     "group": "Animation styles (for AI)", "desc": "Editing recipes, styles and templates an AI follows to edit videos."},
+    {"id": "motionskills", "name": "motion-skills - 56 motion graphics skills", "size": "≈ 3 MB",
+     "group": "Animation styles (for AI)", "desc": "Kinetic text, data-viz, explainers, Reels, WebGL and Manim skills."},
+    {"id": "threejsskills", "name": "threejs-skills - 3D scene skills", "size": "< 1 MB",
+     "group": "Animation styles (for AI)", "desc": "Skills for making 3D scenes with three.js."},
+    {"id": "cinetic", "name": "cinetic - cinematic launch films", "size": "≈ 6 MB",
+     "group": "Animation styles (for AI)", "desc": "Cinematic launch films and motion design made from code."},
+    {"id": "motionmaxxing", "name": "motionmaxxing - motion design polish", "size": "≈ 26 MB",
+     "group": "Animation styles (for AI)", "desc": "Taste rules that make AI-made videos look designer-made."},
 ]
+# npm tools: id -> (folder in tools/, packages). rapier adds 3D packages to the Remotion folder.
+NODE_PACKAGES = {"hyperframes": ("hyperframes", ["hyperframes"]),
+                 "remotion": ("remotion", ["remotion", "@remotion/cli", "@remotion/renderer", "@remotion/bundler",
+                                           "react", "react-dom"]),
+                 "rapier": ("remotion", ["@react-three/rapier", "@react-three/fiber", "three", "@remotion/three"])}
+# id -> (pip packages, module to import). manimgl still imports pkg_resources (gone from setuptools 81) and
+# its pydub needs audioop (gone from Python 3.13).
+PIP_PACKAGES = {"manim": (["manimgl", "setuptools<81", "audioop-lts; python_version>='3.13'"], "manimlib"), "librosa": (["librosa"], "librosa")}
+REPOS = {  # id -> (GitHub repo, branch), unpacked to tools/<id>
+    "opuscar": ("lemomo-ai/lemo-opuscar", "main"), "pixelfx": ("patch-gg/pixelfx", "main"),
+    "shotcraft": ("Vincentwei1021/video-shotcraft", "main"), "ghosteditor": ("kurbaitaev/ghost-editor", "main"),
+    "motionskills": ("iart-ai/motion-skills", "master"), "threejsskills": ("CloudAI-X/threejs-skills", "main"),
+    "cinetic": ("Leonxlnx/cinetic", "main"), "motionmaxxing": ("Tejashmakwana/motionmaxxing", "main")}
+
+
+def node_tool(cid):
+    """The command a Node tool installs, e.g. tools/remotion/node_modules/.bin/remotion.cmd."""
+    exe = cid + (".cmd" if os.name == "nt" else "")
+    return os.path.join(paths.TOOLS, cid, "node_modules", ".bin", exe)
 
 
 def online(host="github.com", timeout=4):
@@ -79,6 +130,15 @@ def installed(cid):
     if cid == "raw":
         importlib.invalidate_caches()  # see a package pip installed while ClipCrop was running
         return importlib.util.find_spec("faster_whisper") is not None
+    if cid in PIP_PACKAGES:
+        importlib.invalidate_caches()
+        return importlib.util.find_spec(PIP_PACKAGES[cid][1]) is not None
+    if cid == "rapier":
+        return os.path.isdir(os.path.join(paths.TOOLS, "remotion", "node_modules", "@react-three", "rapier"))
+    if cid in NODE_PACKAGES:
+        return os.path.exists(node_tool(cid))
+    if cid in REPOS:
+        return os.path.exists(os.path.join(paths.TOOLS, cid, "README.md"))
     return False
 
 
@@ -171,6 +231,36 @@ def install(cid, progress=lambda f, t: None):
         _voice(cid[6:], progress, (0, 1.0))
     elif cid == "raw":
         _install_raw(progress)
+    elif cid in PIP_PACKAGES:
+        if getattr(sys, "frozen", False):
+            raise RuntimeError("This needs the ClipCrop.bat version of ClipCrop (the .exe can't add Python packages).")
+        _run([(0.05, f"Installing {cid}…", [sys.executable, "-m", "pip", "install"] + PIP_PACKAGES[cid][0])], progress)
+    elif cid in REPOS:
+        z = os.path.join(tmpdir, cid + ".zip")
+        _download("https://codeload.github.com/{}/zip/refs/heads/{}".format(*REPOS[cid]), z, progress,
+                  f"Downloading {cid}", (0, 0.9))
+        progress(0.92, "Unpacking…")
+        dest = os.path.join(paths.TOOLS, cid)
+        shutil.rmtree(dest, ignore_errors=True)
+        with zipfile.ZipFile(z) as zf:
+            for m in zf.infolist():
+                rel = m.filename.split("/", 1)[1] if "/" in m.filename else ""  # drop the "<repo>-main/" folder
+                if rel and not m.is_dir():
+                    out = os.path.join(dest, *rel.split("/"))
+                    os.makedirs(os.path.dirname(out), exist_ok=True)
+                    with zf.open(m) as src, open(out, "wb") as dst:
+                        shutil.copyfileobj(src, dst)
+        os.remove(z)
+    elif cid in NODE_PACKAGES:
+        npm = shutil.which("npm")
+        if not npm:
+            raise RuntimeError("This needs Node.js. Install it from nodejs.org, restart ClipCrop, then try again.")
+        folder, pkgs = NODE_PACKAGES[cid]
+        steps = [(0.05, "Installing " + cid + "…", [npm, "install", "--prefix", os.path.join(paths.TOOLS, folder)] + pkgs)]
+        if cid == "remotion":  # remotion renders with its own headless Chrome
+            steps.append((0.6, "Downloading Remotion's browser…", [node_tool(cid), "browser", "ensure"],
+                          os.path.join(paths.TOOLS, folder)))
+        _run(steps, progress)
     else:
         raise ValueError(cid)
     progress(1.0, "Done")
@@ -189,7 +279,6 @@ def _install_raw(progress):
         raise RuntimeError("Raw footage needs the ClipCrop.bat version of ClipCrop (the .exe can't add Python packages).")
     from .raw.transcribe import DEFAULT_MODEL
 
-    no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     steps = [
         (0.02, "Installing the speech engine…",
          [sys.executable, "-m", "pip", "install", "-r", os.path.join(paths.BASE, "requirements-raw.txt")]),
@@ -197,8 +286,15 @@ def _install_raw(progress):
          [sys.executable, "-c", "from faster_whisper import WhisperModel; "
                                 f"WhisperModel({DEFAULT_MODEL!r}, device='cpu', compute_type='int8')"]),
     ]
-    for frac, text, cmd in steps:
+    _run(steps, progress)
+
+
+def _run(steps, progress):
+    """Run [(progress fraction, text, command[, folder to run in])] in order; a failing command raises with its
+    last output."""
+    no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    for frac, text, cmd, *cwd in steps:
         progress(frac, text)
-        r = subprocess.run(cmd, capture_output=True, text=True, creationflags=no_window)
+        r = subprocess.run(cmd, capture_output=True, text=True, creationflags=no_window, cwd=cwd[0] if cwd else None)
         if r.returncode != 0:
             raise RuntimeError((r.stderr or r.stdout or "failed").strip()[-600:])

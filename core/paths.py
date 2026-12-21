@@ -28,6 +28,7 @@ LIBRARY = os.path.join(DATA, "library.json")
 STATE = os.path.join(DATA, "state.json")
 DOCS = os.path.join(BASE, "docs")
 TOOLS = os.path.join(BASE, "tools")
+STUDIO = os.path.join(BASE, "studio")  # one HyperFrames project per Studio reel
 FFMPEG_DIR = os.path.join(TOOLS, "ffmpeg")
 PIPER_DIR = os.path.join(TOOLS, "piper")
 

@@ -1,6 +1,9 @@
-"""Write scripts (AI prompt builder) and Help pages."""
+"""Write scripts (make reels with an AI agent, or the AI prompt builder) and Help pages."""
+import threading
 import tkinter as tk
 from tkinter import ttk
+
+from core import ai_agent
 
 from .widgets import C, TEMPLATE_MANY_TEXT, Btn, Card, ScrollFrame, label, text_box
 
@@ -24,10 +27,12 @@ class PromptPage(tk.Frame):
         head = tk.Frame(self, bg=C["bg"])
         head.pack(fill="x", padx=24, pady=(18, 12))
         label(head, "Write scripts with AI", size=18, weight="bold").pack(anchor="w")
-        label(head, "1. Fill these in   2. Copy the prompt   3. Paste it into ChatGPT or Claude   "
-                    "4. Paste the reply into Batch", muted=True).pack(anchor="w")
+        label(head, "Let an AI make the reels for you, or copy a prompt and paste the reply into Batch",
+              muted=True).pack(anchor="w")
 
-        k = Card(self, None)
+        self._agent_card()
+
+        k = Card(self, "Or copy a prompt into any chatbot")
         k.pack(fill="both", expand=True, padx=24, pady=(0, 16))
         form = tk.Frame(k.body, bg=C["card"])
         form.pack(fill="x")
@@ -56,6 +61,67 @@ class PromptPage(tk.Frame):
             ).pack(side="left", padx=6)
         Btn(b, "Copy JSON template", lambda: app.copy(TEMPLATE_MANY_TEXT, "JSON template copied"), icon="copy").pack(side="right")
         self.refresh_prompt()
+
+    def _agent_card(self):
+        """Type a request, pick Claude Code or Antigravity: it writes the scripts and makes the reels by itself."""
+        k = Card(self, "Make reels with AI")
+        k.pack(fill="x", padx=24, pady=(0, 12))
+        label(k.body, "The AI writes the scripts and makes the videos by itself (it follows AGENTS.md). "
+                      "Uses your Claude or Antigravity plan. Nothing is posted.", muted=True, size=9).pack(anchor="w")
+        row = tk.Frame(k.body, bg=C["card"])
+        row.pack(fill="x", pady=(8, 0))
+        found = [a for a in ai_agent.NAMES if ai_agent.find(a)]
+        names = [ai_agent.NAMES[a] for a in ai_agent.NAMES]
+        self.agent = tk.StringVar(value=ai_agent.NAMES[found[0]] if found else names[0])
+        ttk.Combobox(row, textvariable=self.agent, values=names, state="readonly", width=14).pack(side="left")
+        self.request = tk.StringVar(value="3 Hinglish reels explaining MCP")
+        ttk.Entry(row, textvariable=self.request).pack(side="left", fill="x", expand=True, padx=8)
+        self.coded = tk.BooleanVar(value=False)
+        ttk.Checkbutton(row, text="Coded animations", variable=self.coded).pack(side="left", padx=(0, 8))
+        self.go = Btn(row, "Make with AI", self._agent_toggle, kind="primary")
+        self.go.pack(side="left")
+        self.agent_log = text_box(k.body, 7, mono=True)
+        self.agent_log.pack(fill="x", pady=(8, 0))
+        self._proc = None
+
+    def _agent_say(self, msg):
+        self.agent_log.insert("end", msg + "\n")
+        self.agent_log.see("end")
+
+    def _agent_toggle(self):
+        if self._proc is not None:  # running: Stop
+            ai_agent.stop(self._proc)
+            self._agent_say("Stopped.")
+            return
+        req = self.request.get().strip()
+        if not req:
+            return
+        agent = next(a for a, n in ai_agent.NAMES.items() if n == self.agent.get())
+        self.agent_log.delete("1.0", "end")
+        self._agent_say(f"{ai_agent.NAMES[agent]} is working on: {req}  (this can take several minutes)")
+        self.go.configure(text="Stop")
+        self._proc = False  # running, process not started yet
+        say = lambda m: self.app.call(lambda m=m: self._agent_say(m))
+
+        def keep(proc):
+            self._proc = proc
+
+        def work():
+            try:
+                ok = ai_agent.run(agent, req, self.coded.get(), say, keep)
+            except Exception as e:  # e.g. the agent couldn't start
+                say(f"Couldn't run {ai_agent.NAMES[agent]}: {e}")
+                ok = False
+            self.app.call(lambda: self._agent_done(ok))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _agent_done(self, ok):
+        self._proc = None
+        self.go.configure(text="Make with AI")
+        self._agent_say("Finished - your new reels are in the output folder." if ok else "It didn't finish.")
+        self.app.pages["batch"].refresh_if_changed()
+        self.app.refresh_recent()
 
     def refresh_prompt(self):
         self.box.delete("1.0", "end")

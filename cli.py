@@ -7,6 +7,9 @@
   python cli.py raw-check recording.mkv <script-id | script.txt>
                           -> show where each script line was found in a recording
                              (script.txt: one part per line, the first line is the hook)
+  python cli.py timings <script-id | inbox file.json> [out.json]
+                          -> make only the voice and save when each part and word is spoken, so a coded
+                             animation (Manim / HyperFrames / Remotion) can be made to the exact length
 """
 import sys
 
@@ -43,3 +46,25 @@ if cmd == "raw-check":
         sys.exit(str(e))
     print(f"{len(words)} words heard.\n")
     print("\n".join(report_lines(parts_of(script), words, has_cta=bool(script.get("cta")))))
+if cmd == "timings":
+    import json
+
+    from core import config, render
+
+    cfg, quiet = config.load_config(), lambda m: None
+    if sys.argv[2].lower().endswith(".json"):  # an inbox file, before import: one list of parts per script
+        items, errs = library.parse_pasted(open(sys.argv[2], encoding="utf-8").read())
+        if errs:
+            sys.exit("; ".join(errs))
+        result = [render.line_timings(dict(it, id=f"timing{n}"), cfg, {}, log=quiet) for n, it in enumerate(items)]
+    else:
+        script = next((s for s in library.load_scripts() if s["id"] == sys.argv[2]), None)
+        if script is None:
+            sys.exit(f"No script with id {sys.argv[2]}. Run: python cli.py list")
+        result = render.line_timings(script, cfg, {}, log=quiet)
+    text = json.dumps(result, ensure_ascii=False, indent=1)
+    if len(sys.argv) > 3:
+        open(sys.argv[3], "w", encoding="utf-8").write(text)
+        print("Saved", sys.argv[3])
+    else:
+        print(text)

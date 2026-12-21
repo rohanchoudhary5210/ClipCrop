@@ -88,6 +88,35 @@ def make_preview(script, idx, cfg, secrets, log=print):
     return make_reel(sub, dict(cfg, quality="standard"), secrets, log, out_dir=out_dir, record=False)
 
 
+def line_timings(script, cfg, secrets, log=print, voice_out=None):
+    """Make the reel's voice only and return when each part plays, so a coded animation can be made to fit it:
+    [{part, text, start, end, duration, words: [{text, at, end}]}] (word times are from the part's start).
+    A part's background clip plays for exactly `duration` seconds in the finished reel.
+    voice_out: also copy the voice to this path."""
+    sid = script["id"]
+    cfg = style.effective(script, cfg, log)
+    segments = [script["hook"]] + list(script["lines"]) + ([script["cta"]] if script.get("cta") else [])
+    work = os.path.join(paths.WORK, sid + "-timing")
+    shutil.rmtree(work, ignore_errors=True)
+    os.makedirs(work)
+    kept = list(range(len(segments)))
+    if cfg.get("mode") == "raw":
+        from .raw import render as raw_render
+        voice, seg_times, words, _, kept = raw_render.make_raw(script, cfg, work, log)
+    else:
+        voice, seg_times, words = tts.make_voice(segments, work, cfg, paths.BASE)
+    if voice_out:  # a Studio project keeps the exact voice these timings came from
+        os.makedirs(os.path.dirname(voice_out), exist_ok=True)
+        shutil.copyfile(voice, voice_out)
+    out = []
+    for n, (i, (s, e)) in enumerate(zip(kept, seg_times)):
+        out.append({"part": i, "text": segments[i], "start": round(s, 3), "end": round(e, 3),
+                    "duration": round(e - s, 3),
+                    "words": [{"text": w["text"], "at": round(w["start"] - s, 3), "end": round(w["end"] - s, 3)}
+                              for w in words if w.get("seg") == n]})
+    return out
+
+
 def make_reel(script, cfg, secrets, log=print, out_dir=None, record=True):
     sid = script["id"]
     cfg = style.effective(script, cfg, log)
