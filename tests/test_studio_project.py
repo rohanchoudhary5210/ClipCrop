@@ -112,3 +112,9 @@ def test_render_failure_keeps_status_studio(made):
     with pytest.raises(RuntimeError, match="hf said no"):
         project.finish(folder)
     assert library.get_status(library.load_state(), library.make_id(ITEM)) == "studio"
+
+
+def test_index_elements_have_ids_for_studio_and_render(studio):
+    html = open(os.path.join(project.prepare(ITEM, {}), "index.html"), encoding="utf-8").read()
+    assert '<audio id="voice"' in html  # without an id HyperFrames renders the audio silent
+    assert 'id="scene01-layer"' in html and 'id="scene02-layer"' in html

@@ -22,7 +22,7 @@ def write_index(folder, parts):
     """(Re)write index.html: the scenes back to back and the voice under them."""
     total = parts[-1]["end"] if parts else 0
     layers = "\n".join(
-        f'      <div class="comp-layer" data-composition-id="{_scene_id(p["part"] + 1)}" '
+        f'      <div id="{_scene_id(p["part"] + 1)}-layer" class="comp-layer" data-composition-id="{_scene_id(p["part"] + 1)}" '
         f'data-composition-src="compositions/{_scene_id(p["part"] + 1)}.html" data-start="{_num(p["start"])}" '
         f'data-duration="{_num(p["duration"])}" data-track-index="1"></div>' for p in parts)
     html = f"""<!doctype html>
@@ -41,7 +41,7 @@ def write_index(folder, parts):
   <body>
     <div id="root" data-composition-id="main" data-start="0" data-duration="{_num(total)}" data-width="1080" data-height="1920">
 {layers}
-      <audio class="clip" src="voice.wav" data-start="0" data-duration="{_num(total)}" data-track-index="2"></audio>
+      <audio id="voice" class="clip" src="voice.wav" data-start="0" data-duration="{_num(total)}" data-track-index="2"></audio>
     </div>
     <script>
       window.__timelines = window.__timelines || {{}};
