@@ -89,3 +89,43 @@ def test_run_without_the_agent_says_how_to_get_it(monkeypatch):
     out = []
     assert ai_agent.run("agy", "x", False, out.append) is False
     assert "antigravity.google" in out[0]
+
+
+def test_studio_prompt_mentions_studio_prepare_and_no_render():
+    p = ai_agent.prompt("2 reels on MCP", False, studio=True)
+    assert "studio-prepare" in p and "Studio" in p and "don't render" in p.lower()
+    assert "make the reels" not in p
+
+
+def _fake_run(monkeypatch, lines):
+    seen = {}
+
+    class FakeProc:
+        stdout = iter(lines)
+
+        def wait(self):
+            return 0
+
+    def fake_popen(cmd, **kw):
+        seen["cmd"] = cmd
+        return FakeProc()
+
+    monkeypatch.setattr(ai_agent, "find", lambda a: a + ".exe")
+    monkeypatch.setattr(ai_agent.subprocess, "Popen", fake_popen)
+    return seen
+
+
+def test_on_event_receives_parsed_events(monkeypatch):
+    ev = {"type": "assistant", "message": {"content": [{"type": "text", "text": "hi"}]}}
+    _fake_run(monkeypatch, [json.dumps(ev) + "\n", "plain\n"])
+    got = []
+    ai_agent.run("claude", "x", False, lambda m: None, on_event=got.append)
+    assert got == [ev]
+
+
+def test_resume_adds_continue_flag(monkeypatch):
+    seen = _fake_run(monkeypatch, [])
+    ai_agent.run("claude", "keep my edits", False, lambda m: None, resume=True)
+    assert "--continue" in seen["cmd"] and seen["cmd"][seen["cmd"].index("-p") + 1] == "keep my edits"
+    ai_agent.run("agy", "keep my edits", False, lambda m: None, resume=True)
+    assert "-c" in seen["cmd"]

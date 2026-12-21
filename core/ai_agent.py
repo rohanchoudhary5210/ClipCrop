@@ -21,7 +21,13 @@ def find(agent):
     return shutil.which(agent) or next((p for p in KNOWN[agent] if os.path.exists(p)), None)
 
 
-def prompt(request, coded):
+def prompt(request, coded, studio=False):
+    if studio:
+        return (f"Read AGENTS.md in this folder and follow it, section 'Studio'. Rohan asks: {request}\n"
+                "Do the whole job now without asking questions: write the scripts into inbox\\, run "
+                "cli.py studio-prepare on that file, then animate every scene of each project it prints. "
+                "Don't render: ClipCrop renders when you finish. Don't upload or post anything. "
+                "At the end, list the project folders and say if any part is unfinished.")
     return (f"Read AGENTS.md in this folder and follow it. Rohan asks: {request}\n"
             "Do the whole job now without asking questions: write the scripts into inbox\\, import them and make "
             "the reels"
@@ -29,11 +35,13 @@ def prompt(request, coded):
             + ". Don't upload or post anything. At the end, list the new videos in output\\ and say if any failed.")
 
 
-def command(agent, exe, text):
+def command(agent, exe, text, resume=False):
+    """resume: send text as the next turn of the agent's last conversation in this folder."""
     if agent == "claude":  # auto: Claude approves safe steps itself and stops on risky ones
         return [exe, "-p", text, "--permission-mode", "auto", "--output-format", "stream-json", "--verbose",
-                "--disallowedTools", "Read(./secrets.yaml)", "Edit(./secrets.yaml)", "Write(./secrets.yaml)"]
-    return [exe, "-p", text, "--mode", "auto", "--output-format", "stream-json"]
+                "--disallowedTools", "Read(./secrets.yaml)", "Edit(./secrets.yaml)", "Write(./secrets.yaml)"] \
+            + (["--continue"] if resume else [])
+    return [exe, "-p", text, "--mode", "auto", "--output-format", "stream-json"] + (["-c"] if resume else [])
 
 
 def _short(d):
@@ -48,9 +56,11 @@ class Reader:
 
     def __init__(self, agent):
         self.agent, self.ok, self._text = agent, None, {}
+        self.event = None  # the last line, parsed (None for plain text)
 
     def feed(self, line):
         line = line.strip()
+        self.event = None
         if not line:
             return []
         try:
@@ -59,6 +69,7 @@ class Reader:
             return [line]  # plain text, e.g. a sign-in error
         if not isinstance(e, dict):
             return [line]
+        self.event = e
         return self._claude(e) if self.agent == "claude" else self._agy(e)
 
     def _claude(self, e):
@@ -94,14 +105,16 @@ class Reader:
         return []
 
 
-def run(agent, request, coded, log, keep=lambda proc: None):
+def run(agent, request, coded, log, keep=lambda proc: None, on_event=None, studio=False, resume=False):
     """Run the agent to the end, sending readable lines to log. keep(proc) lets a Stop button kill it.
-    Returns True if the agent says it finished."""
+    on_event(dict) gets every parsed stream event (Studio arrows). resume: request is the next turn of the
+    last conversation. Returns True if the agent says it finished."""
     exe = find(agent)
     if not exe:
         log(GET[agent])
         return False
-    proc = subprocess.Popen(command(agent, exe, prompt(request, coded)), cwd=paths.BASE, stdout=subprocess.PIPE,
+    text = request if resume else prompt(request, coded, studio)
+    proc = subprocess.Popen(command(agent, exe, text, resume), cwd=paths.BASE, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, encoding="utf-8",
                             errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     keep(proc)
@@ -109,6 +122,8 @@ def run(agent, request, coded, log, keep=lambda proc: None):
     for line in proc.stdout:
         for out in reader.feed(line):
             log(out)
+        if on_event and reader.event is not None:
+            on_event(reader.event)
     code = proc.wait()
     return code == 0 and reader.ok is not False
 
