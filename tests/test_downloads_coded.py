@@ -46,7 +46,7 @@ def test_install_hyperframes_npm_installs_into_tools(monkeypatch, tmp_path):
     monkeypatch.setattr(downloads.shutil, "which", lambda n: "C:/node/npm.cmd" if n == "npm" else None)
     monkeypatch.setattr(downloads.subprocess, "run", _fake_run(calls))
     downloads.install("hyperframes")
-    assert calls == [["C:/node/npm.cmd", "install", "--prefix", os.path.join(str(tmp_path), "hyperframes"), "hyperframes"]]
+    assert calls == [["C:/node/npm.cmd", "install", "--prefix", os.path.join(str(tmp_path), "hyperframes"), "hyperframes@0.10.59"]]
 
 
 def test_install_remotion_also_fetches_its_browser(monkeypatch, tmp_path):
@@ -124,3 +124,36 @@ def test_more_ai_skill_repos_are_listed_with_their_branch():
         assert downloads.installed(cid) in (True, False)
         assert any(c["id"] == cid for c in downloads.COMPONENTS)
     assert downloads.REPOS["motionskills"] == ("iart-ai/motion-skills", "master")
+
+
+def test_ghosteditor_also_gets_its_music_and_sounds(monkeypatch, tmp_path):
+    import zipfile
+    monkeypatch.setattr(paths, "TOOLS", str(tmp_path / "tools"))
+    monkeypatch.setattr(paths, "CACHE", str(tmp_path / "cache"))
+
+    def fake_download(url, dest, progress, label, part=(0, 1)):
+        with zipfile.ZipFile(dest, "w") as z:
+            z.writestr("ghost-editor-main/README.md", "x")
+    calls = []
+    monkeypatch.setattr(downloads, "_download", fake_download)
+    monkeypatch.setattr(downloads.subprocess, "run", _fake_run(calls, code=1, err="no internet"))
+    downloads.install("ghosteditor")  # sounds failing must not lose the library
+    assert (tmp_path / "tools" / "ghosteditor" / "README.md").exists()
+    assert [c[-1] for c in calls] == ["--music-only", "--sfx-only"]
+
+
+def test_a_library_cannot_write_outside_its_own_folder(monkeypatch, tmp_path):
+    import zipfile
+    monkeypatch.setattr(paths, "TOOLS", str(tmp_path / "tools"))
+    monkeypatch.setattr(paths, "CACHE", str(tmp_path / "cache"))
+
+    def fake_download(url, dest, progress, label, part=(0, 1)):
+        with zipfile.ZipFile(dest, "w") as z:
+            for name in ("README.md", "../../up.txt", "..\\..\\up2.txt", "a/../../../up3.txt"):
+                z.writestr("pixelfx-main/" + name, "x")
+
+    monkeypatch.setattr(downloads, "_download", fake_download)
+    downloads.install("pixelfx")
+    mine = tmp_path / "tools" / "pixelfx"
+    assert (mine / "README.md").exists()
+    assert not [p for p in tmp_path.rglob("up*.txt") if mine not in p.parents]

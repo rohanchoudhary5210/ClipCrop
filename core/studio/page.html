@@ -8,7 +8,9 @@
   * { box-sizing:border-box; margin:0; padding:0; }
   [hidden] { display:none !important; }
   body { background:var(--bg); color:var(--ink); font:13px/1.4 "Segoe UI", system-ui, sans-serif; height:100vh;
-         display:grid; grid-template-rows:44px 1fr 132px 46px; grid-template-columns:220px 1fr 300px; overflow:hidden; }
+         display:grid; grid-template-rows:44px 1fr 110px 46px; grid-template-columns:220px 1fr 300px; overflow:hidden; }
+  body.nolib { grid-template-columns:0 1fr 300px; } body.nolog { grid-template-columns:220px 1fr 0; } body.nolib.nolog { grid-template-columns:0 1fr 0; }
+  body.nolib aside, body.nolog #right { display:none; }
   header { grid-column:1/4; display:flex; align-items:center; gap:12px; padding:0 14px; border-bottom:1px solid var(--line); }
   header b { font-size:14px; }
   .pill { padding:2px 10px; border-radius:99px; background:#262b36; color:var(--dim); font-size:12px; }
@@ -22,25 +24,37 @@
   aside { border-right:1px solid var(--line); grid-row:2/4; }
   #right { border-left:1px solid var(--line); grid-row:2/4; grid-column:3; display:flex; flex-direction:column; gap:10px; }
   h3 { font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); margin:4px 0 6px; }
-  main { position:relative; background:#000; }
+  main { grid-column:2; grid-row:2; position:relative; background:#000; }
   main iframe { width:100%; height:100%; border:0; }
   main .empty { position:absolute; inset:0; display:grid; place-items:center; color:var(--dim); font-size:15px; text-align:center; padding:20px; }
-  #strip { grid-column:2; border-top:1px solid var(--line); background:var(--panel); position:relative; padding:28px 10px 10px; overflow-x:auto; }
+  #strip { grid-column:2; grid-row:3; min-width:0; border-top:1px solid var(--line); background:var(--panel); position:relative; padding:28px 10px 10px; overflow-x:auto; }
   #scenes { display:flex; gap:4px; height:70px; position:relative; min-width:100%; }
   .scene { position:relative; background:#222837; border:1px solid var(--line); border-radius:6px; padding:6px; overflow:hidden; min-width:70px; }
   .scene .n { font-weight:700; } .scene .t { color:var(--dim); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .scene button.t { display:block; width:100%; background:none; border:0; padding:0; font-family:inherit; text-align:left; cursor:pointer; }
+  .scene button.t::before { content:"✎ "; } .scene button.t:hover { color:var(--ink); }
+  dialog { margin:auto; width:min(560px, 90vw); background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:16px; }
+  dialog::backdrop { background:rgba(0,0,0,.55); }
+  dialog textarea { width:100%; height:84px; margin:6px 0 12px; padding:8px; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:6px; font:inherit; resize:vertical; }
+  dialog .row { display:flex; justify-content:flex-end; gap:8px; align-items:center; } dialog .row span { flex:1; color:var(--dim); font-size:12px; }
   .scene .len { position:absolute; right:4px; top:4px; display:flex; gap:2px; }
   .scene .len button { background:#2c3344; border:0; color:var(--dim); border-radius:4px; font-size:10px; padding:1px 4px; cursor:pointer; }
   .arrow { position:absolute; top:-24px; transform:translateX(-50%); font-size:11px; font-weight:700; white-space:nowrap; transition:left .4s; }
   .arrow::after { content:""; display:block; margin:1px auto 0; width:0; height:0; border:6px solid transparent; border-top-color:currentColor; }
-  #log { font:12px/1.45 Consolas, monospace; white-space:pre-wrap; color:#b8c0d0; flex:1; overflow:auto; min-height:120px; }
+  #log { font:12px/1.6 Consolas, monospace; white-space:pre-wrap; overflow-wrap:anywhere; background:#050805; color:#2f9e4f; border:1px solid #12301c;
+         border-radius:6px; padding:10px; flex:1; overflow:hidden auto; min-height:120px; color-scheme:dark; scrollbar-width:thin; scrollbar-color:#1d5a31 transparent; }
+  #log .ok, #now { color:#4dff7c; } #log .bad { color:#ff6b6b; } #log .said { color:#a9e8b9; margin:8px 0; }
+  #now { margin-top:10px; font-weight:700; } #now::after { content:""; display:inline-block; width:.6em; height:1.1em; margin-left:6px; vertical-align:text-bottom; background:currentColor; }
+  @media (prefers-reduced-motion:no-preference) { #now::after { animation:blink 1.1s steps(2, jump-none) infinite; } } @keyframes blink { to { opacity:0; } }
   .agent { border:1px solid var(--line); border-left:4px solid var(--c); border-radius:6px; padding:6px 8px; margin-bottom:6px; }
   .agent .who { font-weight:700; color:var(--c); } .agent .doing { color:var(--dim); font-size:12px; }
   .agent.grey { opacity:.45; }
   footer { grid-column:1/4; display:flex; align-items:center; gap:8px; padding:0 12px; border-top:1px solid var(--line); }
   footer input { flex:1; background:#0b0d11; border:1px solid var(--line); color:var(--ink); border-radius:6px; padding:7px 10px; }
+  footer select { background:#0b0d11; border:1px solid var(--line); color:var(--ink); border-radius:6px; padding:6px 4px; font:inherit; max-width:190px; }
   button.main { background:var(--accent); border:0; color:#fff; border-radius:6px; padding:7px 14px; cursor:pointer; font-weight:600; }
   button.sub { background:#262b36; border:0; color:var(--ink); border-radius:6px; padding:7px 12px; cursor:pointer; }
+  button[aria-pressed="false"] { opacity:.55; }
   button:disabled { opacity:.4; cursor:default; }
   #note { color:#f3d36b; font-size:12px; }
   .lib a { display:block; color:var(--ink); text-decoration:none; padding:3px 4px; border-radius:4px; cursor:pointer; font-size:12px;
@@ -54,36 +68,86 @@
   <b>ClipCrop Studio</b><span id="state" class="pill">…</span>
   <div id="tabs"></div>
   <span id="note"></span>
+  <button class="sub" id="caps" aria-pressed="false" disabled>Captions</button><button class="sub" id="tlib">Library</button><button class="sub" id="tlog">Log</button>
 </header>
-<aside><h3>Library</h3><div id="lib" class="lib"><span style="color:var(--dim)">Photos, music aur sounds yahan dikhenge.</span></div></aside>
-<main><div class="empty" id="empty">AI project bana raha hai…<br>Pehla project bante hi yahan dikhega.</div><iframe id="frame" hidden></iframe></main>
+<aside><h3>Library</h3><div id="lib" class="lib"><span style="color:var(--dim)">Photos, music and sounds appear here.</span></div></aside>
+<main><div class="empty" id="empty">The AI is making the project…<br>The first one opens here as soon as it's ready.</div><iframe id="frame" hidden></iframe></main>
 <div id="right">
-  <div><h3>Agents</h3><div id="agents"><span style="color:var(--dim)">Abhi koi helper nahi.</span></div></div>
-  <div style="display:flex;flex-direction:column;flex:1;min-height:0"><h3>Log</h3><div id="log"></div></div>
+  <div><h3>Agents</h3><div id="agents"><span style="color:var(--dim)">No helpers yet.</span></div></div>
+  <div style="display:flex;flex-direction:column;flex:1;min-height:0"><h3>Log</h3><div id="log" role="log"><div id="lines"></div><div id="now"></div></div></div>
 </div>
 <div id="strip"><div id="scenes"></div></div>
 <footer>
   <button class="sub" id="pause">Pause</button>
-  <input id="say" placeholder="AI se bolo… (jo Studio mein select kiya hai wo bhi jayega)">
-  <button class="sub" id="send">Bhejo</button><span id="queue"></span>
+  <select id="model" aria-label="AI and model" title="Which AI and model does your next change" hidden></select><select id="effort" aria-label="Effort" title="How long it thinks: more is slower and uses more of your plan" hidden></select>
+  <input id="say" placeholder="Tell the AI what to change… (your selection in the Studio goes with it)">
+  <button class="sub" id="send">Send</button><span id="queue"></span>
+  <button class="sub" id="undo" disabled title="Go back to before the AI's last change to this reel. Press it again to return.">Undo AI change</button>
   <button class="main" id="finish">Finish</button>
 </footer>
 <div id="toast"></div>
+<dialog id="line" aria-labelledby="lineTitle"><form method="dialog">
+  <label id="lineTitle" for="lineText"></label><textarea id="lineText"></textarea>
+  <div class="row"><span id="lineNote"></span><button class="sub" type="button" id="lineCancel">Cancel</button><button class="main" type="submit" id="lineSave">Save</button></div>
+</form></dialog>
 <script>
 const K = new URLSearchParams(location.search).get("k");
 const api = (path, p, extra) => `/cc${path}?k=${encodeURIComponent(K)}` + (p ? `&p=${encodeURIComponent(p)}` : "") + (extra || "");
 const $ = id => document.getElementById(id);
 const COLORS = { script: "#2ecc71", motion: "#9b59b6", sound: "#e67e22", review: "#bdc3c7", main: "#4f8cff" };
-let projects = [], current = null, scenes = [], agents = {}, state = "new";
+let projects = [], current = null, scenes = [], agents = {}, state = "new", rendering = new Map();
+let ai = null, ais = null;  // the AI this reel uses, and what there is to pick from
 
 function toast(t) { const el = $("toast"); el.textContent = t; el.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = "none", 3500); }
-function addLog(t) { const el = $("log"); el.textContent += t + "\n"; el.scrollTop = el.scrollHeight; }
+const DOES = [[/^(task|agent)$|subagent/i, "Starting a helper"], [/todo|steps|plan/i, "Planning the next steps"], [/command|bash|shell/i, "Running"],
+  [/grep|glob|search|find|list/i, "Looking for"], [/read|view/i, "Reading"], [/edit|replace/i, "Editing"], [/write|create/i, "Writing"]];
+let waiting = [], steps = new Map();  // ▸ lines that don't have their step yet, and the line of each step
+function atEnd(change) { const el = $("log"), end = el.scrollHeight - el.scrollTop - el.clientHeight < 40; change(); if (end) el.scrollTop = el.scrollHeight; }
+function addLog(t) {
+  const d = document.createElement("div"), m = /^▸ ([^:]+)(?:: ([^]*))?$/.exec(t);
+  if (m) {
+    const does = (DOES.find(([re]) => re.test(m[1])) || [0, m[1].replace(/_/g, " ")])[1];
+    const what = (m[2] || "").replace(/(?:[A-Za-z]:)?[^\s"'|;]*[\\/](?=[^\s"'|;\\/])/g, "").replace(/^scene(\d\d)\.html$/, "scene $1");
+    d.textContent = `${does} ${what}`.trim() + " ..."; d.title = t.slice(2); waiting.push(d);
+  } else { d.textContent = t; d.className = /^(Saved|Video ready)/.test(t) ? "ok" : "said"; }
+  atEnd(() => $("lines").append(d));
+}
+function drawStep(e) {
+  if (e.state === "on") { steps.set(e.id, waiting.shift()); return; }
+  const d = steps.get(e.id); if (!d) return; steps.delete(e.id);
+  d.className = e.state === "ok" ? "ok" : "bad"; d.textContent += e.state === "ok" ? " OK" : " FAILED";
+}
+function drawNow() {
+  const now = { running: "WORKING", rendering: "RENDERING", done: "REEL READY.", failed: "SOMETHING FAILED.", stopped: "STOPPED.", paused: "PAUSED." }[state] || "STARTING";
+  const pct = state === "rendering" && Math.max(...rendering.values(), 0); atEnd(() => { $("now").textContent = now + (pct ? ` ${pct}%` : ""); $("now").className = state === "failed" ? "bad" : ""; });
+}
 function setState(s) {
   state = s; const el = $("state"); el.className = "pill " + s;
-  el.textContent = { new: "…", running: "AI bana raha hai", rendering: "Render ho raha hai", done: "Ho gaya", failed: "Kuch fail hua",
-                     stopped: "Ruk gaya", paused: "AI ruka hai" }[s] || s;
+  el.textContent = { new: "…", running: "AI is working", rendering: "Rendering", done: "Done", failed: "Something failed",
+                     stopped: "Stopped", paused: "AI paused" }[s] || s;
   $("pause").textContent = s === "paused" ? "Resume" : "Pause";
   $("pause").disabled = !["running", "paused"].includes(s);
+  loadUndo(); drawAi(); drawNow();
+}
+async function loadAi() { const r = await fetch(api("/api/ai")); if (r.ok) { ais = await r.json(); drawAi(); } }
+function drawAi() {
+  const m = $("model"), f = $("effort"); m.hidden = f.hidden = !ai || !ais || !ais.agents.length; if (m.hidden) return;
+  const busy = ["running", "rendering", "paused"].includes(state), same = (a, x) => a.id === ai.agent && x.id === ai.model; let now = null;
+  m.replaceChildren(...ais.agents.flatMap(a => a.models.map(x => { const o = new Option(`${a.name} · ${x.name}`, JSON.stringify([a.id, x.id]));
+    o.disabled = busy && a.id !== ai.agent; if (same(a, x)) { o.selected = true; now = x; } return o; })));
+  if (!now) m.prepend(new Option(ai.model || ai.agent, JSON.stringify([ai.agent, ai.model]), true, true));  // it isn't on the list any more
+  f.replaceChildren(...(now ? now.efforts : [ai.effort]).map(e => new Option(ais.efforts[e] || e, e, false, e === ai.effort)));
+}
+async function pickAi() {
+  const [agent, model] = JSON.parse($("model").value), x = ais.agents.find(a => a.id === agent)?.models.find(x => x.id === model);
+  const j = await post("/api/ai", "", "", { agent, model, effort: x && x.efforts.includes($("effort").value) ? $("effort").value : "" });
+  if (!j.ok) drawAi(); else if (state === "running") toast("Your next message uses it. What the AI is doing now goes on as it was.");
+}
+function drawFinish() { const on = rendering.has(current); $("finish").disabled = on; $("finish").textContent = on ? `Rendering ${rendering.get(current)}%` : "Finish"; }
+async function loadUndo() {
+  const busy = () => ["running", "rendering"].includes(state);
+  $("undo").disabled = true; if (!current || busy()) return;
+  const p = current, r = await fetch(api("/api/undo", p)); if (r.ok && p === current) $("undo").disabled = busy() || !(await r.json()).can;
 }
 function setProjects(list) {
   projects = list; const tabs = $("tabs"); tabs.innerHTML = "";
@@ -92,11 +156,13 @@ function setProjects(list) {
   if (!current && list.length) open(list[0]);
 }
 async function open(p) {
-  current = p; setProjects(projects); $("empty").textContent = "HyperFrames Studio khul raha hai…"; $("empty").hidden = false;
+  current = p; setProjects(projects); $("empty").textContent = "Opening HyperFrames Studio…"; $("empty").hidden = false;
   const r = await fetch(api("/api/studio", p)); const j = await r.json();
-  if (j.url) { $("frame").src = j.url; $("frame").hidden = false; $("empty").hidden = true; } else $("empty").textContent = j.error || "Studio nahi khula";
-  loadScenes();
+  if (j.url) { $("frame").src = j.url; $("frame").hidden = false; $("empty").hidden = true; } else $("empty").textContent = j.error || "The Studio didn't open";
+  loadScenes(); loadCaptions(); loadUndo(); drawFinish();
 }
+function showCaptions(on) { $("caps").disabled = false; $("caps").setAttribute("aria-pressed", !!on); }
+async function loadCaptions() { const r = await fetch(api("/api/captions", current)); if (r.ok) showCaptions((await r.json()).on); }
 async function loadScenes() {
   if (!current) return;
   const r = await fetch(api("/api/scenes", current)); if (!r.ok) return; scenes = await r.json(); drawScenes();
@@ -106,9 +172,9 @@ function drawScenes() {
   const total = scenes.reduce((a, s) => a + s.duration, 0) || 1;
   scenes.forEach(s => { const d = document.createElement("div"); d.className = "scene"; d.id = "sc" + s.n;
     d.style.flex = `${s.duration / total} 0 0`;
-    d.innerHTML = `<div class="n">${String(s.n).padStart(2, "0")} <span style="color:var(--dim);font-weight:400">${s.duration.toFixed(1)}s</span></div><div class="t"></div>
+    d.innerHTML = `<div class="n">${String(s.n).padStart(2, "0")} <span style="color:var(--dim);font-weight:400">${s.duration.toFixed(1)}s</span></div><button class="t"></button>
       <div class="len"><button data-s="-0.5">−0.5</button><button data-s="0.5">+0.5</button></div>`;
-    d.querySelector(".t").textContent = s.text; d.title = s.text;
+    const t = d.querySelector(".t"); t.textContent = s.text; t.title = s.text + "\n(click to change what is said)"; t.onclick = () => editLine(s);
     d.querySelectorAll(".len button").forEach(b => b.onclick = () => extend(s.n, b.dataset.s));
     box.appendChild(d); });
   drawArrows();
@@ -129,38 +195,81 @@ function drawAgents() {
     d.querySelector(".who").textContent = n + (a.scene ? ` · scene ${String(a.scene).padStart(2, "0")}` : "");
     d.querySelector(".doing").textContent = a.doing || "working"; box.appendChild(d); });
 }
+const SAY = $("say").placeholder;
+function setLocked(on) {  // a reel from a file: the server refuses these too
+  $("say").disabled = $("send").disabled = on; $("say").placeholder = on ? "The AI is off: you haven't trusted this file. Open the reel again from All reels to change that." : SAY;
+  if (on) $("lib").textContent = "Off for this reel: it came from a file you haven't trusted yet."; else loadLibrary();
+  ais = null; drawAi(); if (!on) loadAi();
+}
+async function loadLibrary() {
+  const r = await fetch(api("/api/library")); if (!r.ok) return; const lib = await r.json(); const box = $("lib"); box.innerHTML = "";
+  [["photos", "Photos / clips"], ["music", "Music"], ["sounds", "Sounds"]].forEach(([k, title]) => {
+    const h = document.createElement("h3"); h.textContent = title; box.appendChild(h);
+    if (!lib[k].length) { const s = document.createElement("span"); s.style.color = "var(--dim)"; s.textContent = "Empty"; box.appendChild(s); }
+    lib[k].forEach(id => { const b = document.createElement("a"); b.href = "#"; b.textContent = b.title = id.slice(k.length + 1);
+      b.onclick = async e => { e.preventDefault(); if (!current) return toast("Wait for the first project");
+        const j = await post("/api/library/use", current, `&id=${encodeURIComponent(id)}`); if (j.file) toast("Added to Assets: drag it in"); };
+      box.appendChild(b); }); });
+}
 async function post(path, p, extra, body) {
   const r = await fetch(api(path, p, extra), { method: "POST", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : "{}" });
-  const j = await r.json().catch(() => ({})); if (!r.ok) toast(j.error || "Nahi hua"); return j;
+  const j = await r.json().catch(() => ({})); if (!r.ok) toast(j.error || "That didn't work"); return j;
 }
-async function extend(n, s) { const j = await post("/api/extend", current, `&n=${n}&s=${s}`); if (Array.isArray(j)) { scenes = j; drawScenes(); toast("Scene ki lambai badli, voice phir se bani"); } }
-$("finish").onclick = () => { if (current) { post("/api/finish", current); toast("Render shuru…"); } };
+async function extend(n, s) { const j = await post("/api/extend", current, `&n=${n}&s=${s}`); if (Array.isArray(j)) { scenes = j; drawScenes(); toast("Scene length changed, voice remade"); } }
+function editLine(s) {
+  const d = $("line"), p = current; $("lineTitle").textContent = `What scene ${s.n} says`; $("lineText").value = s.text; $("lineNote").textContent = ""; $("lineSave").disabled = false;
+  $("lineCancel").onclick = () => d.close();
+  d.querySelector("form").onsubmit = async e => { e.preventDefault(); const text = $("lineText").value.trim(); if (!text || text === s.text) return d.close();
+    $("lineSave").disabled = true; $("lineNote").textContent = "Making the new voice…";
+    const j = await post("/api/line", p, `&n=${s.n}`, { text }); $("lineSave").disabled = false; $("lineNote").textContent = Array.isArray(j) ? "" : j.error || "That didn't work";
+    if (!Array.isArray(j)) return;
+    d.close(); if (p !== current) return; scenes = j; drawScenes(); toast("Line changed, voice remade. Send the note below if the scene should be fitted to it.");
+    if (!$("say").value) $("say").value = `I changed what scene ${s.n} says. Re-read timings.json and fit that scene's animation, sounds and on-screen text to the new words. Keep its look.`; };
+  d.showModal();
+}
+$("caps").onclick = async () => { if (!current) return; const want = $("caps").getAttribute("aria-pressed") !== "true"; $("caps").disabled = true;
+  const j = await post("/api/captions", current, `&on=${want ? 1 : 0}`); if ("on" in j) { showCaptions(j.on); toast(j.on ? "Captions on. Press Finish to put them in the video." : "Captions off. Press Finish to update the video."); } else $("caps").disabled = false; };
+$("finish").onclick = async () => { if (current && (await post("/api/finish", current)).ok) toast("Render started…"); };
+$("undo").onclick = async () => { $("undo").disabled = true; const j = await post("/api/undo", current); loadUndo();
+  if (j.ok) { loadCaptions(); toast("Switched to the other version. Press Finish to update the video, or Undo again to switch back."); } };
 $("pause").onclick = () => post(state === "paused" ? "/api/resume" : "/api/pause");
-$("send").onclick = async () => { const t = $("say").value.trim(); if (!t || !current) return; await post("/api/say", current, "", { text: t }); $("say").value = ""; };
+$("send").onclick = async () => { const t = $("say").value.trim(); if (!t || !current) return; const j = await post("/api/say", current, "", { text: t }); if (j.ok) $("say").value = ""; };
+$("model").onchange = $("effort").onchange = pickAi;
 $("say").onkeydown = e => { if (e.key === "Enter") $("send").click(); };
 
 function handle(e) {
-  if (e.type === "snapshot") { setState(e.state); e.log.forEach(addLog); (e.history || []).forEach(handle); setProjects(e.projects || []); return; }
+  if (e.type === "snapshot") { ai = e.ai; setLocked(!!e.locked); setState(e.state);
+    $("lines").replaceChildren(); waiting = []; steps.clear(); (e.history || []).forEach(handle); setProjects(e.projects || []); return; }
   if (e.type === "log") addLog(e.text);
-  else if (e.type === "state") { setState(e.state); if (e.state !== "paused") { $("note").textContent = ""; Object.values(agents).forEach(a => a.paused = false); drawAgents(); drawArrows(); } }
-  else if (e.type === "projects") { setProjects(e.list); loadScenes(); }
-  else if (e.type === "rendering") toast(`Render ho raha hai: ${e.project}`);
-  else if (e.type === "rendered") toast("Video taiyaar: " + e.video);
+  else if (e.type === "step") drawStep(e);
+  else if (e.type === "locked") setLocked(e.on);
+  else if (e.type === "ai") { ai = e; drawAi(); }
+  else if (e.type === "state") { setState(e.state); if (e.state === "running" && document.body.classList.contains("nolog")) $("tlog").click(); if (e.state !== "paused" && e.state !== "failed") { $("note").textContent = ""; Object.values(agents).forEach(a => a.paused = false); drawAgents(); drawArrows(); } }
+  else if (e.type === "projects") { setProjects(e.list); loadScenes(); if (current) loadCaptions(); }
+  else if (e.type === "rendering") { rendering.set(e.project, 0); drawFinish(); $("note").textContent = ""; toast(`Rendering: ${e.project}`); }
+  else if (e.type === "progress") { rendering.set(e.project, e.pct); drawFinish(); drawNow(); }
+  else if (e.type === "rendered") { rendering.delete(e.project); drawFinish(); toast("Video ready: " + e.video); }
+  else if (e.type === "render_failed") { rendering.delete(e.project); drawFinish();
+    if (e.error) { $("note").textContent = "The render failed: " + e.error.slice(-160); $("note").title = e.error; } }
   else if (e.type === "arrow") { agents[e.agent] = { project: e.project, scene: e.scene, doing: e.doing || (agents[e.agent] || {}).doing };
     if (!projects.includes(e.project)) setProjects(projects.concat([e.project])); drawAgents(); drawArrows(); }
   else if (e.type === "agent") { agents[e.agent] = Object.assign(agents[e.agent] || {}, { doing: e.doing }); drawAgents(); }
   else if (e.type === "paused") { setState("paused"); Object.values(agents).forEach(a => a.paused = true); drawAgents(); drawArrows();
-    if (e.reason === "hand edit") $("note").textContent = "Tumne edit kiya, AI ruka hai. Resume dabao jab ho jaaye."; }
+    if (e.reason === "hand edit") $("note").textContent = "You made an edit, so the AI is paused. Press Resume when you're done."; }
   else if (e.type === "scenes" && e.project === current) loadScenes();
-  else if (e.type === "queue") $("queue").textContent = e.items.length ? `${e.items.length} baat line mein` : "";
+  else if (e.type === "queue") $("queue").textContent = e.items.length ? `${e.items.length} waiting` : "";
 }
 function connect() {
   const es = new EventSource(api("/events"));
   es.onmessage = m => handle(JSON.parse(m.data));
-  es.onerror = () => { es.close(); setTimeout(() => fetch(api("/api/scenes", current || "x")).then(r => r.status === 403 ? setState("stopped") : connect(), () => { setState("stopped"); addLog("Session khatam: ClipCrop band hai."); }), 2000); };
+  es.onerror = () => { es.close(); setTimeout(() => fetch(api("/api/scenes", current || "x")).then(r => r.status === 403 ? setState("stopped") : connect(), () => { setState("stopped"); addLog("Session ended: ClipCrop is closed."); }), 2000); };
 }
 setInterval(loadScenes, 5000);
+["lib", "log"].forEach(k => { const b = $("t" + k), flip = on => { document.body.classList.toggle("no" + k, !on); b.setAttribute("aria-pressed", on); drawArrows(); };
+  b.onclick = () => flip(document.body.classList.contains("no" + k)); flip(innerWidth > 1350); });
 window.onresize = drawArrows;
+window.onfocus = loadLibrary;
+loadLibrary();
 connect();
 </script>
 </body>

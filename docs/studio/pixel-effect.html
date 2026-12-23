@@ -1,0 +1,22 @@
+<!-- Copy into compositions/sceneNN.html: change every scene01 to your scene, both data-duration and D, and the five
+     numbers below. Sheet: in tools\pixelfx run  node tools/render.mjs <id> --sheet  and copy records\<id>\<name>.png
+     into the project's assets\. FRAMES = frames in its .json, COLS = sheet width / W, W and H = one frame. -->
+<template id="scene01-template">
+  <div data-composition-id="scene01" data-width="1080" data-height="1920" data-duration="2">
+    <canvas class="fx" width="56" height="56"></canvas>
+    <style>[data-composition-id="scene01"] .fx { position:absolute; left:204px; top:500px; width:672px; height:672px; image-rendering:pixelated; }
+      [data-composition-id="scene01"] { background:#1b1033; }</style>
+    <script>
+      (function () {
+        const root = document.querySelector('[data-composition-id="scene01"]'), ctx = root.querySelector(".fx").getContext("2d");
+        const D = 2, W = 56, H = 56, FRAMES = 48, FPS = 30, COLS = 7;
+        const sheet = new Image(), state = { t: 0 };
+        const draw = () => { const n = Math.floor(state.t * FPS) % FRAMES; ctx.clearRect(0, 0, W, H); ctx.drawImage(sheet, (n % COLS) * W, Math.floor(n / COLS) * H, W, H, 0, 0, W, H); };
+        sheet.onload = draw; sheet.src = "assets/coin-spin.png";
+        const tl = gsap.timeline({ paused: true });
+        tl.to(state, { t: D, duration: D, ease: "none", onUpdate: draw }, 0);
+        window.__timelines = window.__timelines || {}; window.__timelines["scene01"] = tl;
+      })();
+    </script>
+  </div>
+</template>

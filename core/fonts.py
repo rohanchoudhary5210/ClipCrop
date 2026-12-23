@@ -57,7 +57,7 @@ def register(path):
 def load_all():
     """Register every font in the fonts folder. Returns their family names."""
     names = []
-    for f in sorted(os.listdir(paths.FONTS)):
+    for f in paths.files(paths.FONTS):
         if f.lower().endswith(EXT):
             p = os.path.join(paths.FONTS, f)
             register(p)

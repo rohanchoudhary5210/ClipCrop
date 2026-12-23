@@ -13,6 +13,7 @@ from core.raw.transcribe import Word, romanize
 PAD = 0.08  # seconds of air kept around a take, so no syllable is clipped
 REACH = 1.0  # when the line's first or last word wasn't heard, the cut may reach this far into the silence
 SAME = 0.8  # two words count as the same when their spelling is this similar
+_UMM = re.compile(r"u+[hm]+|h+m+|m{2,}|a+h*|e+[hr]+m*")
 
 
 class Take(NamedTuple):
@@ -32,6 +33,10 @@ def normalize(text: str) -> list[str]:
     text = romanize(text)  # a Devanagari script line is compared with Whisper's romanized words
     text = re.sub(r"(?<=[a-z0-9])-(?=[a-z0-9])", "", text.lower())  # USB-C -> usbc, as Whisper writes it
     return [_key(t) for t in re.findall(r"[a-z0-9]+", text)]
+
+
+def is_umm(word: Word) -> bool:
+    return bool(_UMM.fullmatch(re.sub(r"\W", "", word.text.lower())))
 
 
 def _word_key(word: Word) -> str:
@@ -90,12 +95,15 @@ def find_takes(line: str, words: list[Word], min_cover: float = 0.7) -> list[Tak
 
 
 def _widen(words: list[Word], first: int, last: int, head: int, tail: int) -> tuple[int, int, int, int]:
-    """Take in up to `head` / `tail` misheard words lying within REACH of the take ("NCP" for "MCP")."""
+    """Take in up to `head` / `tail` misheard words lying within REACH of the take ("NCP" for "MCP"). An umm in between
+    is none of them."""
     start, end = words[first].start, words[last].end
     while head and first > 0 and words[first - 1].start >= start - REACH:
-        first, head = first - 1, head - 1
+        first -= 1
+        head -= not is_umm(words[first])
     while tail and last + 1 < len(words) and words[last + 1].end <= end + REACH:
-        last, tail = last + 1, tail - 1
+        last += 1
+        tail -= not is_umm(words[last])
     return first, last, head, tail
 
 

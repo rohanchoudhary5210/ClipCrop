@@ -10,6 +10,7 @@ import asyncio
 import os
 import re
 import subprocess
+import time
 
 from . import ff, paths
 
@@ -32,16 +33,37 @@ def _estimate_words(text, dur, start=0.0):
     return out
 
 
+def as_written(shown, said, words):
+    """The written words, at the times the voice said them in their other spelling. The voice may report two words as one,
+    or one as two."""
+    tokens, times, at = [m.span() for m in re.finditer(r"\S+", said)], {}, 0
+    for w in words:
+        a = said.find(w["text"], at)
+        if a < 0:
+            return _estimate_words(shown, words[-1]["end"])
+        at = a + len(w["text"])
+        inside = [n for n, (s, e) in enumerate(tokens) if s < at and e > a]
+        each = (w["end"] - w["start"]) / len(inside)
+        for k, n in enumerate(inside):
+            start = w["start"] + k * each
+            times[n] = (times.get(n, (start,))[0], start + each)
+    out, last = [], 0.0
+    for n, word in enumerate(shown.split()):
+        start, last = times.get(n, (last, last))
+        out.append({"text": word, "start": start, "end": last})
+    return out
+
+
 # ---------- engines ----------
 
-def _edge(text, out_mp3, voice, rate):
+def _edge(text, out_mp3, voice, rate, pitch="+0Hz"):
     import edge_tts
 
     async def go():
         try:
-            com = edge_tts.Communicate(text, voice, rate=rate, boundary="WordBoundary")
+            com = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch, boundary="WordBoundary")
         except TypeError:  # older edge-tts
-            com = edge_tts.Communicate(text, voice, rate=rate)
+            com = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch)
         words = []
         with open(out_mp3, "wb") as f:
             async for ch in com.stream():
@@ -52,7 +74,13 @@ def _edge(text, out_mp3, voice, rate):
                     words.append({"text": ch["text"], "start": s, "end": s + ch["duration"] / 1e7})
         return words
 
-    return asyncio.run(go())
+    for wait in (2, 6, None):  # the service hangs up now and then, more often when a reel has many parts
+        try:
+            return asyncio.run(go())
+        except edge_tts.exceptions.EdgeTTSException:
+            if wait is None:
+                raise
+            time.sleep(wait)
 
 
 def _piper(text, out_wav, exe, model, rate=0):
@@ -95,6 +123,11 @@ def _abs(base, p):
     return full
 
 
+def piper_ready(cfg):
+    """Is the offline voice this config asks for on the PC?"""
+    return all(cfg.get(k) and os.path.exists(_abs(paths.HOME, cfg[k])) for k in ("piper_exe", "piper_model"))
+
+
 def _rate_int(r):
     try:
         return int(str(r).replace("%", "").replace("+", ""))
@@ -108,17 +141,21 @@ def make_voice(segments, workdir, cfg, base_dir):
     """segments: list of text. Returns (voice_wav_path, seg_times[(start,end)], words[{text,start,end,seg}])."""
     engine = cfg.get("tts_engine", "edge")
     pauses, rates = cfg.get("pauses") or [], cfg.get("rates") or []
+    own = lambda key, i: (cfg.get(key) or [])[i:i + 1] or [None]  # what this part has of its own
     base_rate = _rate_int(cfg.get("voice_rate", "+0%"))
     parts, seg_times, words = [], [], []
     t = 0.0
     for i, text in enumerate(segments):
-        spoken = re.sub(r"\s+", " ", text).strip()
+        shown = re.sub(r"\s+", " ", text).strip()
+        spoken = re.sub(r"\s+", " ", own("say", i)[0] or shown).strip()
+        if len(spoken.split()) != len(shown.split()):
+            raise ValueError(f'"say" needs as many words as the line: {shown}')
         # per-part voice speed (in % added to the reel's speed) and extra pause after the part
         rate = base_rate + (int(rates[i]) if i < len(rates) and rates[i] else 0)
         gap = GAP + (float(pauses[i]) if i < len(pauses) and pauses[i] else 0.0)
         if engine == "edge":
             raw = os.path.join(workdir, f"seg{i}.mp3")
-            w = _edge(spoken, raw, cfg["voice"], f"{rate:+d}%")
+            w = _edge(spoken, raw, own("voices", i)[0] or cfg["voice"], f"{rate:+d}%", f"{int(own('pitches', i)[0] or 0):+d}Hz")
         elif engine == "piper":
             raw = os.path.join(workdir, f"seg{i}.wav")
             w = _piper(spoken, raw, _abs(base_dir, cfg["piper_exe"]), _abs(base_dir, cfg["piper_model"]), rate)
@@ -131,11 +168,15 @@ def make_voice(segments, workdir, cfg, base_dir):
 
         # normalise every part to the same wav format so they join cleanly
         part = os.path.join(workdir, f"part{i}.wav")
-        ff.run(["-i", raw, "-af", f"apad=pad_dur={gap:.2f}", "-ar", "44100", "-ac", "1", part])
+        # Edge leaves about a second of silence after a line: too slow when people answer each other
+        tight = "areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse," if cfg.get("voices") else ""
+        ff.run(["-i", raw, "-af", f"{tight}apad=pad_dur={gap:.2f}", "-ar", "44100", "-ac", "1", part])
         dur = ff.duration(part)
         speech_dur = dur - gap
         if not w:
-            w = _estimate_words(spoken, speech_dur)
+            w = _estimate_words(shown, speech_dur)
+        elif spoken != shown:
+            w = as_written(shown, spoken, w)
         for x in w:
             words.append({"text": x["text"], "start": t + x["start"], "end": t + x["end"], "seg": i})
         seg_times.append((t, t + dur))

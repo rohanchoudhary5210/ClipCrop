@@ -247,10 +247,6 @@ def label(parent, text="", muted=False, size=10, weight="normal", bg=None, **kw)
                     font=F(size, weight), **kw)
 
 
-def title(parent, text, size=18, bg=None):
-    return tk.Label(parent, text=text, bg=bg or parent["bg"], fg=C["fg"], font=(DISPLAY, size), anchor="w")
-
-
 class Card(tk.Frame):
     def __init__(self, parent, title=None, num=None, pad=16, bg=None):
         bg = bg or C["card"]

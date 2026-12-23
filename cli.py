@@ -1,5 +1,6 @@
 """Command line (for Windows Task Scheduler):
-  python cli.py make      -> make reels for all new scripts
+  python cli.py make [script-id ...]
+                          -> make reels for all new scripts, or only for these
   python cli.py upload    -> upload/schedule all made reels
   python cli.py all       -> both
   python cli.py import week.json -> import scripts from a file
@@ -14,14 +15,18 @@
                           -> one Studio (HyperFrames) project per script, printed one folder per line
   python cli.py studio-render <studio folder>
                           -> render a Studio project into the output folder
+  python cli.py studio-look <studio folder>   check a Studio reel and photograph every scene
+  python cli.py sounds            the music and sound effects a Studio reel can use
+  python cli.py hear <recording>  what is said in a recording, and how to write a Studio script from it
 """
+import os
 import sys
 
 from core import library, pipeline
 
 cmd = sys.argv[1] if len(sys.argv) > 1 else "list"
 if cmd in ("make", "all"):
-    pipeline.make_many(pipeline.new_ids())
+    pipeline.make_many(sys.argv[2:] or pipeline.new_ids())
 if cmd in ("upload", "all"):
     pipeline.upload_many(pipeline.made_ids())
 if cmd == "import":
@@ -82,6 +87,24 @@ if cmd == "studio-prepare":
     cfg = config.load_config()
     for it in items:
         print(project.prepare(it, cfg, log=lambda m: print(m, file=sys.stderr)))
+
+if cmd == "studio-look":
+    from core.studio import project
+    sys.stdout.reconfigure(encoding="utf-8")
+    print(project.look(os.path.abspath(sys.argv[2])))
+
+if cmd == "hear":
+    from core.raw.transcribe import NoSpeech, SpeechEngineMissing
+    from core.studio import recording
+    sys.stdout.reconfigure(encoding="utf-8")
+    try:
+        print(recording.ask_for("", os.path.abspath(sys.argv[2])).strip())
+    except (NoSpeech, SpeechEngineMissing) as e:
+        sys.exit(str(e))
+
+if cmd == "sounds":
+    from core.studio import sounds
+    print(sounds.listing())
 
 if cmd == "studio-render":
     from core.studio import project

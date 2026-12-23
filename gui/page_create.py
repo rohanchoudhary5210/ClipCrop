@@ -10,7 +10,7 @@ from core import library, paths, presets, render, style
 from .common import MEDIA_TYPES, SIZES, MusicField, absp, rel, to_style, values_from
 from . import widgets as W
 from .widgets import (C, F, FM, TEMPLATE_ONE_TEXT, Btn, Card, ColorField, HScroll, PhonePreview, Placeholder,
-                      ScrollFrame, Seg, Slider, Toggle, label, text_box, title)
+                      ScrollFrame, Seg, Slider, Toggle, label, text_box)
 
 FRAME_W = 120
 DEFAULT_BG = [("mine", "My clips"), ("pexels", "Stock"), ("mixed", "Mixed"), ("color", "Colour")]
@@ -61,7 +61,7 @@ class CreatePage(tk.Frame):
 
         # ---------- header ----------
         head = tk.Frame(self, bg=C["bg"])
-        head.pack(fill="x", padx=32, pady=(16, 12))
+        head.pack(fill="x", padx=24, pady=(18, 12))
         # buttons are packed first so they always keep their space; a long title is cut short instead
         self.make_btn = Btn(head, "Make reel", self.make, kind="primary", icon="play")
         self.make_btn.pack(side="right")
@@ -69,20 +69,23 @@ class CreatePage(tk.Frame):
         Btn(head, "Duplicate", self.duplicate, kind="quiet", icon="copy").pack(side="right", padx=(0, 4))
         Btn(head, "Open saved", self.open_saved, kind="quiet", icon="open").pack(side="right", padx=(0, 4))
         Btn(head, "Import script", self.import_script, icon="paste").pack(side="right", padx=(0, 8))
-        self.title = title(head, "New reel", size=18)
-        self.title.pack(side="left")
-        self.subtitle = label(head, "", muted=True, size=12)
-        self.subtitle.pack(side="left", padx=(8, 0), pady=(4, 0))
+        left = tk.Frame(head, bg=C["bg"])
+        left.pack(side="left", padx=(0, 16))
         # raw footage: your own recording is the voice (and the video, except for My voice)
         self.mode, self.layout = tk.StringVar(value="faceless"), tk.StringVar(value="voice")
+        self.tidy = tk.BooleanVar(value=True)  # cut umms and long pauses
         self.rec = {"recording": "", "facecam": "", "offset": 0.0}
         self.heard, self.takes, self._reading = None, [], ""
-        Seg(head, [("faceless", "Faceless"), ("raw", "Raw footage")], self.mode, self._apply_mode,
-            small=True).pack(side="left", padx=(16, 0))
+        self.mode_switch = Seg(left, [("faceless", "Faceless"), ("raw", "Raw footage")], self.mode, self._apply_mode, small=True)
+        self.mode_switch.pack(side="right", padx=(16, 0))
+        self.title = label(left, "New reel", size=18, weight="bold")
+        self.title.pack(anchor="w")
+        self.subtitle = label(left, "", muted=True)
+        self.subtitle.pack(anchor="w")
 
         # ---------- storyboard ----------
         board = tk.Frame(self, bg=C["deep"], highlightthickness=1, highlightbackground=C["line"])
-        board.pack(fill="x", padx=32)
+        board.pack(fill="x", padx=24)
         self.meta = tk.Frame(board, bg=C["deep"], width=150)
         self.meta.pack(side="right", fill="y", padx=(8, 20), pady=16)
         self.meta.pack_propagate(False)
@@ -98,7 +101,7 @@ class CreatePage(tk.Frame):
 
         # ---------- lower: part editor + look ----------
         lower = tk.Frame(self, bg=C["bg"])
-        lower.pack(fill="both", expand=True, padx=32, pady=12)
+        lower.pack(fill="both", expand=True, padx=24, pady=(12, 16))
         lower.columnconfigure(0, weight=5, uniform="l")
         lower.columnconfigure(1, weight=4, uniform="l")
         lower.rowconfigure(0, weight=1)
@@ -263,6 +266,9 @@ class CreatePage(tk.Frame):
             self._apply_mode, small=True).pack(fill="x", padx=(0, 12))
         self.r_lhint = label(rc, "", muted=True, size=8, bg=C["card"], wraplength=340)
         self.r_lhint.pack(anchor="w", pady=(4, 0))
+        tr = self.tidy_box = tk.Frame(self._holder(rc), bg=C["card"])
+        Toggle(tr, self.tidy, self.changed).pack(side="left", pady=(10, 0))
+        label(tr, "  Cut umms and long pauses", size=10, bg=C["card"]).pack(side="left", pady=(10, 0))
         cam = self.cam_box = tk.Frame(self._holder(rc), bg=C["card"])
         lab("Face cam file", 10, cam)
         cr = tk.Frame(cam, bg=C["card"])
@@ -390,7 +396,8 @@ class CreatePage(tk.Frame):
         raw, layout = self.raw(), self.layout.get()
         own_video = raw and layout != "voice"
         for w, on in ((self.rec_card, raw), (self.voice_sec, not raw), (self.bg_sec, not own_video),
-                      (self.p_bgsec, not own_video), (self.raw_part, raw), (self.cam_box, raw and layout == "split")):
+                      (self.p_bgsec, not own_video), (self.raw_part, raw), (self.cam_box, raw and layout == "split"),
+                      (self.tidy_box, layout in ("voice", "me"))):
             if on and not w.winfo_manager():
                 w.pack(fill="x")
             elif not on and w.winfo_manager():
@@ -525,9 +532,10 @@ class CreatePage(tk.Frame):
     # ================= parts =================
     @staticmethod
     def _part(kind, text="", bg="", start=0.0, zoom="auto", pause=0.0, rate=0, zamt=None, cpos=None, cap=True,
-              fit=None, take=None, tin=0.0, tout=0.0):
+              fit=None, take=None, tin=0.0, tout=0.0, voice="", pitch=0, say=""):
         return {"kind": kind, "text": text, "bg": bg, "start": start, "zoom": zoom, "pause": pause, "rate": rate,
-                "zamt": zamt, "cpos": cpos, "cap": cap, "fit": fit, "take": take, "tin": tin, "tout": tout}
+                "zamt": zamt, "cpos": cpos, "cap": cap, "fit": fit, "take": take, "tin": tin, "tout": tout,
+                "voice": voice, "pitch": pitch, "say": (text.strip(), say)}  # say belongs to this text only
 
     def part_name(self, i):
         p = self.parts[i]
@@ -648,7 +656,7 @@ class CreatePage(tk.Frame):
         self.fmt.configure(text=f"1080 × 1920 · {q}")
         hook = self.parts[0]["text"].strip() if self.parts else ""
         self.title.configure(text=(hook[:24] + "…" if len(hook) > 25 else hook) or "New reel")
-        self.subtitle.configure(text="· new reel" if hook and not self.sid else ("· saved" if hook else ""))
+        self.subtitle.configure(text="Type or import it" if not hook else "Saved" if self.sid else "New reel")
 
     def select(self, i, save=True):
         if save:
@@ -825,6 +833,8 @@ class CreatePage(tk.Frame):
                                          pause=float(get(pauses) or 0), rate=int(get(rates) or 0),
                                          zamt=None if za in (None, "") else float(za),
                                          cpos=int(get(cys)) if get(cys) else None, cap=not get(hide),
+                                         voice=get(st.get("voices") or []) or "", pitch=int(get(st.get("pitches") or []) or 0),
+                                         say=get(st.get("say") or []) or "",
                                          fit=get(fits) if get(fits) in ("fill", "blur") else None,
                                          take=rt.get("take"), tin=float(rt.get("in") or 0),
                                          tout=float(rt.get("out") or 0)))
@@ -839,6 +849,7 @@ class CreatePage(tk.Frame):
         self._cam_offset(float(st.get("facecam_offset") or 0))
         self.layout.set(st.get("layout") if st.get("layout") in ("voice", "me", "screen", "split") else "voice")
         self.mode.set("raw" if st.get("mode") == "raw" else "faceless")
+        self.tidy.set(st.get("raw_tidy") is not False)
         self.sel = 0
         self.render_board()
         self._apply_mode()  # shows the raw controls, starts reading the recording and selects the hook
@@ -858,6 +869,11 @@ class CreatePage(tk.Frame):
         self.x["hook"].set(bool(merged.get("show_hook_text", True)))
         self.x["mark"].set(bool(merged.get("show_watermark", True)))
         self.fit.set(merged.get("clip_fit", "fill") if merged.get("clip_fit") in ("fill", "blur") else "fill")
+
+    def unsaved(self):
+        """Is there text here that isn't in the library yet?"""
+        self._save_text()
+        return self.sid is None and any(p["text"].strip() for p in self.parts)
 
     def clear(self):
         self.sid = None
@@ -899,6 +915,8 @@ class CreatePage(tk.Frame):
             st.pop("zooms")
         per = {"fits": [p["fit"] or "" for p in segs],
                "pauses": [p["pause"] for p in segs], "rates": [p["rate"] for p in segs],
+               "voices": [p["voice"] for p in segs], "pitches": [p["pitch"] for p in segs],
+               "say": [p["say"][1] if p["say"][0] == p["text"].strip() else "" for p in segs],
                "zoom_amts": [p["zamt"] if p["zamt"] is not None else "" for p in segs],
                "cap_ys": [p["cpos"] or 0 for p in segs], "cap_hide": [not p["cap"] for p in segs]}
         for key, lst in per.items():
@@ -913,6 +931,8 @@ class CreatePage(tk.Frame):
             st.update(mode="raw", recording=self.rec["recording"], layout=self.layout.get())
             if self.layout.get() == "split":
                 st.update(facecam=self.rec["facecam"], facecam_offset=self.rec["offset"])
+            if not self.tidy.get():
+                st["raw_tidy"] = False
             rts = [{"take": p["take"], "in": p["tin"], "out": p["tout"]} for p in segs]
             if any(r["take"] is not None or r["in"] or r["out"] for r in rts):
                 st["raw_takes"] = rts
@@ -1069,8 +1089,8 @@ class CreatePage(tk.Frame):
                     self.app.toast(f"Loaded the first of {len(items)} reels. Batch makes all of them")
             # keep the current look (voice, music, captions...). Per-part settings belonged to the old parts,
             # so they are dropped unless the JSON brings its own.
-            per_part = ("backgrounds", "bg_starts", "zooms", "pauses", "rates", "zoom_amts", "cap_ys", "cap_hide",
-                        "recording", "facecam", "facecam_offset", "raw_takes")  # another script's recording
+            per_part = ("backgrounds", "bg_starts", "zooms", "pauses", "rates", "zoom_amts", "cap_ys", "cap_hide", "voices", "pitches", "say",
+                        "recording", "facecam", "facecam_offset", "raw_takes", "raw_tidy")  # another script's recording
             cur = {k: v for k, v in self.build_item()["style"].items() if k not in per_part}
             item = dict(item, style=dict(cur, **(item.get("style") or {})),
                         caption=item.get("caption") or self.caption.get())
@@ -1149,7 +1169,7 @@ class CreatePage(tk.Frame):
         self.sid = None
         self.made_box.pack_forget()
         self._meta()
-        self.subtitle.configure(text="· copy, not saved yet")
+        self.subtitle.configure(text="Copy, not saved yet")
         self.app.toast("Copy made. Change anything, then Make reel saves it as a new reel")
 
     # ================= autosave =================

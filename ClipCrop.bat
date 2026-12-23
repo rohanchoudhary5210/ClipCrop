@@ -141,8 +141,9 @@ echo.
 echo  [1/4] Building ClipCrop.exe  (1-3 minutes, please wait)...
 .venv\Scripts\python -m pip install pyinstaller --quiet --disable-pip-version-check
 .venv\Scripts\python -m PyInstaller --noconfirm --onefile --windowed --name ClipCrop --icon assets\clipcrop.ico ^
-  --add-data "assets;assets" --log-level WARN --exclude-module PIL ^
+  --add-data "assets;assets" --add-data "core\studio\page.html;core\studio" --add-data "core\studio\gsap.min.js;core\studio" --add-data "core\studio\editor;core\studio\editor" --log-level WARN --exclude-module PIL ^
   --collect-all edge_tts --collect-all sv_ttk --collect-all pyttsx3 --collect-submodules comtypes ^
+  --collect-all webview --collect-all pythonnet --collect-all clr_loader ^
   --hidden-import pyttsx3.drivers.sapi5 app.py
 if errorlevel 1 (echo Build failed. & pause & exit /b 1)
 echo  [2/4] Putting the folder together...

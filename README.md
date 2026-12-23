@@ -35,7 +35,7 @@ Your `secrets.yaml` (keys and tokens) is never put in either zip, and the releas
 
 | Folder | What it's for | Can be moved? |
 |---|---|---|
-| `output\` | finished reels, each with a `.txt` file holding its caption | ✅ Settings → Folders (or "Saves to … Change" on Create / Batch) |
+| `output\` | finished reels, each with a `.txt` file holding its caption and a `.clcp` file, which ClipCrop opens for editing (double click, or Studio → Open a file) | ✅ Settings → Folders (or "Saves to … Change" on Create / Batch) |
 | `music\` | royalty-free background tracks (mp3/wav). One is picked at random per reel | ✅ Settings → Folders |
 | `clips\` | your own clips and photos (mp4/jpg/png), used when a reel has no files of its own | ✅ Settings → Folders |
 | `fonts\` | extra .ttf/.otf fonts (the **＋ Font** button copies fonts here) | ✅ Settings → Folders |
@@ -49,7 +49,7 @@ Temporary files (work, thumbnails, stock-clip cache) are kept in `%LOCALAPPDATA%
 
 ## 3. Weekly routine (about 15 min)
 
-1. **Weekly prompt** tab → **Copy prompt**, set your niche, then paste it into Claude or ChatGPT.
+1. **Write scripts** → **Copy a prompt**: set your niche, press **Copy prompt**, then paste it into Claude or ChatGPT.
 2. Copy the whole reply → **Scripts & Reels → Paste scripts → Import**.
 3. **Make all new**. Each reel takes about 1–2 minutes.
 4. Select a reel → **Play reel** to check it. Edit the text on the right → **Save** → **Make selected** to redo it.
@@ -61,7 +61,7 @@ Temporary files (work, thumbnails, stock-clip cache) are kept in `%LOCALAPPDATA%
 
 - **Voice engine**
   - `edge`: best voice, free, needs internet. Exact word timing for captions.
-  - `piper`: fully offline. ClipCrop.bat downloads it with the `en_US-ryan-medium` voice. For other voices, put the `.onnx` + `.onnx.json` files from huggingface.co/rhasspy/piper-voices into `tools\piper\` (or use the Downloads page) and pick them in Settings. Use **Test voice** to hear any voice.
+  - `piper`: fully offline. ClipCrop.bat downloads it with the `en_US-ryan-medium` voice. For other voices, put the `.onnx` + `.onnx.json` files from huggingface.co/rhasspy/piper-voices into `tools\piper\` (or use the Downloads page) and pick them in Settings. If Piper is chosen but not installed, reels use `edge` and the log says so. Use **Test voice** to hear any voice.
   - `sapi`: fully offline Windows voice (more robotic).
   - `silent`: no voice, for testing the look.
 - **Visuals:** `mixed` alternates your clips and Pexels clips, `pexels` uses stock only, `mine` uses your folder only (offline), `color` uses plain backgrounds.
@@ -104,7 +104,14 @@ To check a recording from the command line: `.venv\Scripts\python cli.py raw-che
 
 ## Claude MCP server
 
-`mcp_server.py` lets Claude import scripts, make reels and check status as tools (no upload tool, on purpose).
+`mcp_server.py` lets a Claude chat outside ClipCrop make reels (no upload tool, on purpose):
+
+- **Quick reels:** import scripts, make all or only some of them, follow the progress, stop.
+- **Studio reels:** list the music and sounds, prepare a project, check it with pictures, render it.
+- **Your own voice or face:** hear your recording, then build the Studio reel around it.
+
+A reel from somebody else's `.clcp` file stays out of Claude's reach until you say you trust it.
+
 Install once: `.venv\Scripts\python -m pip install -r requirements-mcp.txt`. Claude Code picks it up from `.mcp.json`
 when opened in this folder. For Claude Desktop, add the same entry with full paths to `claude_desktop_config.json`.
 

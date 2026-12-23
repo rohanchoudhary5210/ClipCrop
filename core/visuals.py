@@ -66,10 +66,6 @@ def _pexels_clip(query, key, used, log):
     return path
 
 
-def _abs(p):
-    return p if not p or os.path.isabs(p) else os.path.join(paths.BASE, p)
-
-
 def _media(p, start=0.0):
     return {"type": "image" if p.lower().endswith(IMAGE_EXT) else "video", "path": p, "start": float(start or 0)}
 
@@ -80,7 +76,7 @@ def pick(n_segments, keywords, cfg, secrets, log, files=None, starts=None):
     files: per-part background files (hook, lines..., ending). An empty entry means "use the default
     background" for that part. starts: where each clip starts, in seconds."""
     source = cfg.get("visual_source", "mixed")
-    per = [(_abs(f) if f and os.path.exists(_abs(f)) else None) for f in (files or [])]
+    per = [(paths.full(f) if f and os.path.exists(paths.full(f)) else None) for f in (files or [])]
     starts = list(starts or [])
     start_of = lambda i: starts[i] if i < len(starts) and starts[i] else 0.0
     if source == "files" and per and all(per):

@@ -1,15 +1,17 @@
 """Settings: default style, one topic at a time, saved automatically, live caption preview."""
 import os
+import re
+import sys
 import threading
 import tkinter as tk
 from tkinter import filedialog, ttk
 
-from core import config, ff, paths, style, tts, uploader, visuals
+from core import ai_agent, config, downloads, ff, paths, style, tts, uploader, visuals, winopen
 from .common import SIZES, rate_to_int
 from .widgets import (C, EDGE_VOICES, F, Btn, Card, ColorField, PhonePreview, ScrollFrame, Seg, Slider, Toggle,
                       label)
 
-SECTIONS = ["Page & watermark", "Folders", "Voice", "Captions", "Background & music", "Video output", "Upload", "API keys",
+SECTIONS = ["Page & watermark", "Folders", "Voice", "Captions", "Background & music", "Video output", "Upload", "Reel files (.clcp)", "API keys",
             "Setup check"]
 QUALITY_OPTS = [("standard", "Standard"), ("high", "High"), ("best", "Best")]
 QUALITY_NOTES = {
@@ -18,8 +20,10 @@ QUALITY_NOTES = {
     "best": "Best: sharpest picture, smoothest zoom, best audio (up to 25 Mbps, biggest files). "
             "Recommended for posting - Instagram/Facebook re-compress, so a better source looks better.",
 }
-EN_VOICES =[v for v, _ in EDGE_VOICES if not v.startswith("hi-")]
-HI_VOICES = [v for v, _ in EDGE_VOICES if v.startswith("hi-")]
+EN_VOICES = {v: name for v, name in EDGE_VOICES if not v.startswith("hi-")}
+HI_VOICES = {v: name for v, name in EDGE_VOICES if v.startswith("hi-")}
+PIPER_VOICES = {f"tools/piper/{v}.onnx": f"{name} · {desc}" for v, (name, _, desc) in downloads.VOICES.items()}
+AUTO_SAVED = "Default style for new reels. Changes are saved automatically."
 
 
 class SettingsPage(tk.Frame):
@@ -33,7 +37,7 @@ class SettingsPage(tk.Frame):
         t = tk.Frame(head, bg=C["bg"])
         t.pack(side="left")
         label(t, "Settings", size=18, weight="bold").pack(anchor="w")
-        self.saved = label(t, "Default style for new reels. Changes are saved automatically.", muted=True)
+        self.saved = label(t, AUTO_SAVED, muted=True)
         self.saved.pack(anchor="w")
         Btn(head, "Check setup", lambda: (self.go("Setup check"), self.check()), icon="check").pack(side="right")
 
@@ -79,7 +83,7 @@ class SettingsPage(tk.Frame):
             self.sections[s] = tk.Frame(self.sf.inner, bg=C["card"])
 
         # Page
-        p = self._head("Page & watermark", "Your page name is shown small at the bottom of every reel.")
+        p = self._head("Page & watermark", "Your page name is shown small at the bottom of a reel. Studio reels don't use this section.")
         self._row(p, "Page name", lambda f: ttk.Entry(f, textvariable=var("page_name"), width=30))
         self._row(p, "Show watermark", lambda f: Toggle(f, var("show_watermark", "b")))
         self._row(p, "Show hook title on top", lambda f: Toggle(f, var("show_hook_text", "b")))
@@ -134,10 +138,13 @@ class SettingsPage(tk.Frame):
             for w in [fr] + fr.winfo_children():
                 w.bind("<Button-1>", lambda e, k=key: self.engine.set(k))
             self.ecards[key] = fr
+        self.engine_note = label(p, "", size=9, wraplength=520)
+        self.engine_note.configure(fg=C["amber"])
+        self.engine_note.pack(anchor="w", pady=(0, 6))
         self.engine.trace_add("write", lambda *a: self._paint_engine())
         self._paint_engine()
-        self._row(p, "English voice", lambda f: ttk.Combobox(f, textvariable=var("voice"), values=EN_VOICES, width=28))
-        self._row(p, "Hindi voice", lambda f: ttk.Combobox(f, textvariable=var("voice_hi"), values=HI_VOICES, width=28))
+        self._row(p, "English voice", lambda f: self._voice(f, var("voice"), EN_VOICES))
+        self._row(p, "Hindi voice", lambda f: self._voice(f, var("voice_hi"), HI_VOICES))
         note = label(p, "Scripts written in Hindi (Devanagari) automatically use the Hindi voice and a Hindi font",
                      size=9, bg=C["card2"], wraplength=520)
         note.configure(fg=C["fg2"], padx=10, pady=7)
@@ -152,10 +159,8 @@ class SettingsPage(tk.Frame):
         self.voice_out = label(p, "", muted=True, size=9)
         self.voice_out.pack(anchor="w")
         label(p, "Offline voices (Piper)", muted=True, size=9).pack(anchor="w", pady=(14, 2))
-        self.pm = self._row(p, "Offline English voice", lambda f: ttk.Combobox(f, textvariable=var("piper_model"),
-                                                                               width=34))
-        self.pmh = self._row(p, "Offline Hindi voice", lambda f: ttk.Combobox(f, textvariable=var("piper_model_hi"),
-                                                                              width=34))
+        self.pm = self._row(p, "Offline English voice", lambda f: self._voice(f, var("piper_model"), PIPER_VOICES))
+        self.pmh = self._row(p, "Offline Hindi voice", lambda f: self._voice(f, var("piper_model_hi"), PIPER_VOICES))
         hb = tk.Frame(p, bg=C["card"])
         hb.pack(fill="x", pady=(2, 0))
         label(hb, "", width=20).pack(side="left")
@@ -163,7 +168,8 @@ class SettingsPage(tk.Frame):
         self.refresh_piper()
 
         # Captions
-        p = self._head("Captions", "How the words look on screen.")
+        p = self._head("Captions", "How the words look on screen. Studio reels use these too, except the position (sizes over 84 "
+                                   "are drawn at 84).")
         self._row(p, "Font", lambda f: app.font_box(f, var("font"), width=24))
         self._row(p, "Hindi font", lambda f: app.font_box(f, var("font_hi"), width=24))
         fr = tk.Frame(p, bg=C["card"])
@@ -214,7 +220,8 @@ class SettingsPage(tk.Frame):
                                               var("encoder"), small=True))
         self.fps = var("fps", "i")
         self._row(p, "Frames per second", lambda f: Seg(f, [30, 60], self.fps, small=True))
-        label(p, "Auto uses your NVIDIA GPU when available - much faster.", muted=True, size=9).pack(anchor="w", pady=8)
+        label(p, "Auto uses your NVIDIA GPU when available - much faster.\nStudio reels are always made at 30 frames per second "
+                 "on the CPU.", muted=True, size=9).pack(anchor="w", pady=8)
 
         # Upload
         p = self._head("Upload", "Facebook Page posting (optional).")
@@ -227,6 +234,20 @@ class SettingsPage(tk.Frame):
         Btn(b, "Test Facebook connection", self.test_fb, icon="link").pack(side="left")
         self.fb_out = label(p, "Manual = you upload the files from the output folder yourself.", muted=True, size=9)
         self.fb_out.pack(anchor="w")
+
+        # Reel files
+        p = self._head("Reel files (.clcp)", "ClipCrop saves one next to every finished video: the whole reel, to edit it again here "
+                                             "or on another PC.")
+        self._row(p, "Password", lambda f: self._secret(f, var("sec.clcp_password")))
+        label(p, "Without a password, anybody who has ClipCrop can open the file. With one, new files open only with it. "
+                 "Files you already have don't change. A forgotten password can't be recovered, but your own reels stay "
+                 "in ClipCrop.", muted=True, size=9, wraplength=520, justify="left").pack(anchor="w", pady=(4, 16))
+        if sys.platform == "win32":
+            self.dc_btn = Btn(p, "", self.double_click, icon="open")
+            self.dc_btn.pack(anchor="w")
+            self.dc_note = label(p, "", muted=True, size=9)
+            self.dc_note.pack(anchor="w", pady=(6, 0))
+            self._paint_double_click()
 
         # API keys
         p = self._head("API keys", "Optional. Stored only on this PC in secrets.yaml.")
@@ -262,6 +283,27 @@ class SettingsPage(tk.Frame):
         w.pack(side="left", fill="x", expand=isinstance(w, (ColorField, tk.Frame)) and not isinstance(w, Toggle))
         return w
 
+    def _voice(self, parent, var, names):
+        """A list of voices by name; the setting keeps the id. Another id can be typed, half of one is never saved."""
+        shown = tk.StringVar()
+        ids = {name: v for v, name in names.items()}
+
+        def picked(*a):
+            text = shown.get().strip()
+            new = ids.get(text) or (text if re.fullmatch(r"[a-z]{2,3}-[A-Z]{2}-\w+Neural|.+\.onnx", text) else var.get())
+            if new != var.get():
+                var.set(new)
+
+        def show(*a):
+            if ids.get(shown.get().strip(), shown.get().strip()) != var.get():
+                shown.set(names.get(var.get(), var.get()))
+        show()
+        shown.trace_add("write", picked)
+        var.trace_add("write", show)
+        box = ttk.Combobox(parent, textvariable=shown, values=list(ids), width=34)
+        box.bind("<FocusOut>", show)
+        return box
+
     def _slider(self, parent, text, var, lo, hi, fmt):
         r = tk.Frame(parent, bg=C["card"])
         r.pack(fill="x", pady=5)
@@ -276,10 +318,10 @@ class SettingsPage(tk.Frame):
         ttk.Entry(f, textvariable=var, width=30).pack(side="left", fill="x", expand=True)
 
         def browse():
-            p = filedialog.askopenfilename(initialdir=paths.BASE)
+            p = filedialog.askopenfilename(initialdir=paths.HOME)
             if p:
                 try:
-                    p = os.path.relpath(p, paths.BASE)
+                    p = os.path.relpath(p, paths.HOME)
                 except ValueError:
                     pass
                 var.set(p.replace("\\", "/"))
@@ -302,24 +344,41 @@ class SettingsPage(tk.Frame):
 
     def clear_temp(self):
         import shutil
+        if self.app.busy or self.app.pages["prompt"].running():
+            self.temp_lbl.configure(text="A reel is being made: try again when it is finished")
+            return
         size = 0
-        for root, _, files in os.walk(paths.APPDATA):
-            size += sum(os.path.getsize(os.path.join(root, f)) for f in files)
         for d in (paths.WORK, paths.CACHE):
+            for root, _, files in os.walk(d):
+                size += sum(os.path.getsize(os.path.join(root, f)) for f in files)
             shutil.rmtree(d, ignore_errors=True)
             os.makedirs(d, exist_ok=True)
         os.makedirs(paths.PEXELS_CLIPS, exist_ok=True)
         self.app._thumbs.clear()
         self.temp_lbl.configure(text=f"Freed {size / 1e6:.0f} MB")
 
+    def double_click(self):
+        (winopen.unregister if winopen.registered() else winopen.register)()
+        self._paint_double_click()
+
+    def _paint_double_click(self):
+        on = winopen.registered()
+        self.dc_btn.configure(text="Turn off double click" if on else "Open .clcp files with a double click")
+        self.dc_note.configure(text="ClipCrop opens when you double-click a .clcp file." if on else
+                               "For now, open them with Open a file on the Studio page.")
+
     def refresh_piper(self):
-        from core import downloads
-        self.pm.configure(values=[f"tools/piper/{n}.onnx" for n, _, _ in downloads.installed_voices("en")])
-        self.pmh.configure(values=[f"tools/piper/{n}.onnx" for n, _, _ in downloads.installed_voices("hi")])
+        for box, lang in ((self.pm, "en"), (self.pmh, "hi")):
+            found = [f"tools/piper/{n}.onnx" for n, _, _ in downloads.installed_voices(lang)]
+            box.configure(values=[PIPER_VOICES.get(v, v) for v in found])
+        self._paint_engine()
 
     def _paint_engine(self):
         for k, fr in self.ecards.items():
             fr.configure(highlightbackground=C["fg"] if self.engine.get() == k else C["line"])
+        missing = self.engine.get() == "piper" and not tts.piper_ready(self.app.cfg)
+        self.engine_note.configure(text="Piper isn't installed, so reels use the Edge voice for now. Press Get more voices "
+                                        "below to download it, or choose Edge." if missing else "")
 
     def go(self, name):
         for s, f in self.sections.items():
@@ -343,10 +402,33 @@ class SettingsPage(tk.Frame):
             self.after_cancel(self._save_job)
         self._save_job = self.after(500, self.save)
 
+    def close(self):
+        """ClipCrop is closing: keep a change made a moment ago."""
+        if self._save_job:
+            self.after_cancel(self._save_job)
+            self.save()
+
+    @staticmethod
+    def _refuse(key, val):
+        """What is wrong with this value, or None. A bad one would only show up later, as a broken reel or upload."""
+        if key == "caption_size" and not (val.isdecimal() and 30 <= int(val) <= 200):
+            return "the caption size must be a number from 30 to 200"
+        if key in ("caption_color", "highlight_color") and not re.fullmatch("#?[0-9A-Fa-f]{6}", val):
+            return "a colour is 6 letters or digits, like FFE600"
+        return None
+
     def save(self):
         self._save_job = None
         cfg, sec = self.app.cfg, self.app.sec
         num = {"caption_size": int, "caption_words_per_chunk": int, "caption_y": int, "fps": int}
+        wrong = None
+        times = [t.strip() for t in self.vars["upload.post_times"].get().split(",") if t.strip()]
+        zone = self.vars["upload.timezone_offset"].get().strip()
+        try:
+            uploader.check_times(times, zone)
+            cfg["upload"].update(post_times=times, timezone_offset=zone)
+        except ValueError as e:
+            wrong = str(e)
         for key, v in self.vars.items():
             try:
                 val = v.get()
@@ -354,11 +436,18 @@ class SettingsPage(tk.Frame):
                 continue
             if isinstance(val, str):
                 val = val.strip()
+            refused = self._refuse(key, val)
+            if refused:
+                wrong = refused
+                continue
+            if key in ("caption_color", "highlight_color"):
+                val = val.strip("#").upper()
             if key.startswith("sec."):
                 sec[key[4:]] = val
+            elif key == "upload.mode":
+                cfg["upload"]["mode"] = val
             elif key.startswith("upload."):
-                k = key[7:]
-                cfg["upload"][k] = [t.strip() for t in val.split(",") if t.strip()] if k == "post_times" else val
+                pass  # the times are checked together, above
             else:
                 try:
                     cfg[key] = num[key](float(val)) if key in num else val
@@ -369,9 +458,12 @@ class SettingsPage(tk.Frame):
         cfg["zoom_amount"] = round(float(self.zoom.get()) / 100, 3)
         config.save_config(cfg)
         config.save_secrets(sec)
-        self.saved.configure(text="Saved", fg=C["green"])
-        self.after(1500, lambda: self.saved.configure(
-            text="Default style for new reels. Changes are saved automatically.", fg=C["muted"]))
+        if wrong:
+            self.saved.configure(text=f"Not saved: {wrong}", fg=C["red"])
+        else:
+            self.saved.configure(text="Saved", fg=C["green"])
+            self.after(1500, lambda: self.saved.cget("text") == "Saved" and
+                       self.saved.configure(text=AUTO_SAVED, fg=C["muted"]))
         self.app.on_settings_saved()
 
     def preview(self):
@@ -390,17 +482,16 @@ class SettingsPage(tk.Frame):
     # ---------- tests ----------
     def test_voice(self, hindi):
         self.save()
-        cfg = dict(self.app.cfg)
-        if hindi:
-            cfg["tts_engine"], cfg["voice"] = "edge", cfg.get("voice_hi") or "hi-IN-MadhurNeural"
         text = "नमस्ते! आपकी रील्स ऐसी सुनाई देंगी। और वीडियो के लिए फॉलो करें।" if hindi else \
             "Hi! This is how your reels will sound. Follow for more."
+        cfg = style.effective({"hook": text}, self.app.cfg)  # the voice a reel with these words gets
+        voice = {"edge": cfg["voice"], "sapi": "the Windows voice"}.get(cfg["tts_engine"], os.path.basename(cfg["piper_model"]))
         self.voice_out.configure(text="Making a voice sample…", fg=C["amber"])
 
         def work():
             try:
-                wav = tts.test_voice(cfg, paths.BASE, os.path.join(paths.WORK, "voice_test"), text)
-                self.app.call(lambda: (self.voice_out.configure(text="Playing the sample", fg=C["green"]),
+                wav = tts.test_voice(cfg, paths.HOME, os.path.join(paths.WORK, "voice_test"), text)
+                self.app.call(lambda: (self.voice_out.configure(text=f"Playing: {voice}", fg=C["green"]),
                                        self.app.open_path(wav)))
             except Exception as e:
                 msg = f"✖ {str(e)[:160]}"
@@ -409,6 +500,9 @@ class SettingsPage(tk.Frame):
 
     def test_fb(self):
         self.save()
+        if not (self.app.sec["fb_page_id"] and self.app.sec["fb_page_token"]):
+            self.fb_out.configure(text="First enter the Page ID and Page token under API keys.", fg=C["amber"])
+            return
         self.fb_out.configure(text="Connecting…", fg=C["amber"])
 
         def work():
@@ -438,11 +532,20 @@ class SettingsPage(tk.Frame):
                 res.append((True, "Edge voice", "installed (needs internet)"))
             except ImportError:
                 res.append((False, "Edge voice", "missing - double-click ClipCrop.bat"))
-            exe = os.path.join(paths.BASE, cfg["piper_exe"])
-            mdl = os.path.join(paths.BASE, cfg["piper_model"])
-            ok = os.path.exists(exe) and os.path.exists(mdl)
-            res.append((True if ok else "warn", "Piper offline voice", "ready" if ok else "not installed (optional)"))
-            music = [m for m in os.listdir(paths.MUSIC) if not m.startswith(".")]
+            if tts.piper_ready(cfg):
+                res.append((True, "Piper offline voice", "ready"))
+            elif cfg["tts_engine"] == "piper":
+                res.append((False, "Piper offline voice", "chosen under Voice but not installed: reels use Edge"))
+            else:
+                res.append(("warn", "Piper offline voice", "not installed (optional)"))
+            gone = [d for d in (paths.OUTPUT, paths.MUSIC, paths.MY_CLIPS, paths.FONTS) if not os.path.isdir(d)]
+            res.append((not gone, "Folders", "not found: " + ", ".join(gone) if gone else "all found"))
+            for cid, name in (("hyperframes", "Studio reels"), ("raw", "My face and voice")):
+                ok = downloads.installed(cid)
+                res.append((True if ok else "warn", name, "ready" if ok else "not installed (Downloads page)"))
+            agents = [n for a, n in ai_agent.NAMES.items() if ai_agent.find(a)]
+            res.append((True if agents else "warn", "AI agent", ", ".join(agents) or "install Claude Code or Antigravity"))
+            music = [m for m in paths.files(paths.MUSIC) if not m.startswith(".")]
             res.append((True if music else "warn", "Music tracks", f"{len(music)}" if music else "none - add mp3s"))
             res.append((True, "Your clips / images", str(len(visuals.my_media()))))
             res.append((True if sec["pexels_api_key"] else "warn", "Pexels key",

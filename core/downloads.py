@@ -70,12 +70,12 @@ COMPONENTS = [
      "desc": "Finds the beats in a music track, so animations can hit them.",
      "unavailable": "Needs ClipCrop.bat" if getattr(sys, "frozen", False) else ""},
     {"id": "opuscar", "name": "Lemo-Opuscar - 99 film styles", "size": "≈ 150 MB", "group": "Animation styles (for AI)",
-     "desc": "Style recipes an AI follows to make films in code. Its style texts are non-commercial (CC BY-NC)."},
+     "desc": "Style recipes an AI follows to make films in code."},
     {"id": "pixelfx", "name": "pixelfx - 244 pixel art effects", "size": "≈ 15 MB", "group": "Animation styles (for AI)",
      "desc": "Small pixel-art effect programs, plus a skill to make new ones."},
     {"id": "shotcraft", "name": "video-shotcraft - shot recipes", "size": "≈ 55 MB", "group": "Animation styles (for AI)",
      "desc": "124 cinematic shot recipes for Remotion, with beat sync and sound design."},
-    {"id": "ghosteditor", "name": "ghost-editor - video editing skill", "size": "≈ 35 MB",
+    {"id": "ghosteditor", "name": "ghost-editor - editing skill, music and sounds", "size": "≈ 140 MB",
      "group": "Animation styles (for AI)", "desc": "Editing recipes, styles and templates an AI follows to edit videos."},
     {"id": "motionskills", "name": "motion-skills - 56 motion graphics skills", "size": "≈ 3 MB",
      "group": "Animation styles (for AI)", "desc": "Kinetic text, data-viz, explainers, Reels, WebGL and Manim skills."},
@@ -87,7 +87,7 @@ COMPONENTS = [
      "group": "Animation styles (for AI)", "desc": "Taste rules that make AI-made videos look designer-made."},
 ]
 # npm tools: id -> (folder in tools/, packages). rapier adds 3D packages to the Remotion folder.
-NODE_PACKAGES = {"hyperframes": ("hyperframes", ["hyperframes"]),
+NODE_PACKAGES = {"hyperframes": ("hyperframes", ["hyperframes@0.10.59"]),  # the version editor/ was made from
                  "remotion": ("remotion", ["remotion", "@remotion/cli", "@remotion/renderer", "@remotion/bundler",
                                            "react", "react-dom"]),
                  "rapier": ("remotion", ["@react-three/rapier", "@react-three/fiber", "three", "@remotion/three"])}
@@ -224,7 +224,7 @@ def install(cid, progress=lambda f, t: None):
             _download(PIPER_URL, z, progress, "Downloading voice engine", (0, 0.25))
             progress(0.26, "Unpacking…")
             with zipfile.ZipFile(z) as zf:
-                zf.extractall(paths.BASE)  # the zip contains a piper/ folder
+                zf.extractall(paths.TOOLS)  # the zip contains a piper/ folder
             os.remove(z)
         _voice("en_US-ryan-medium", progress, (0.27, 1.0))
     elif cid.startswith("voice:"):
@@ -244,13 +244,17 @@ def install(cid, progress=lambda f, t: None):
         shutil.rmtree(dest, ignore_errors=True)
         with zipfile.ZipFile(z) as zf:
             for m in zf.infolist():
-                rel = m.filename.split("/", 1)[1] if "/" in m.filename else ""  # drop the "<repo>-main/" folder
-                if rel and not m.is_dir():
-                    out = os.path.join(dest, *rel.split("/"))
-                    os.makedirs(os.path.dirname(out), exist_ok=True)
-                    with zf.open(m) as src, open(out, "wb") as dst:
-                        shutil.copyfileobj(src, dst)
+                m.filename = m.filename.partition("/")[2]  # drop the "<repo>-main/" folder
+                if m.filename and not m.is_dir():
+                    zf.extract(m, dest)  # it leaves out any ".."
         os.remove(z)
+        if cid == "ghosteditor" and not getattr(sys, "frozen", False):  # its music and sounds aren't in the zip
+            get = [sys.executable, os.path.join("scripts", "library_restore.py"), "--licensed-only"]
+            for frac, what in ((0.93, "music"), (0.97, "sfx")):
+                try:
+                    _run([(frac, f"Downloading {what}…", get + [f"--{what}-only"], dest)], progress)
+                except (RuntimeError, OSError):
+                    pass  # the rest of the library works without them
     elif cid in NODE_PACKAGES:
         npm = shutil.which("npm")
         if not npm:

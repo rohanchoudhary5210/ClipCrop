@@ -23,9 +23,13 @@ code unless he asks for that.
    - `style` is optional. Its keys are listed on the Help page (JSON format) and in `core/style.py` `STYLE_KEYS`.
    - **Hindi in Devanagari** gets the Hindi voice on its own.
    - **Hinglish in Roman letters** does not: always add `"style": {"tts_engine": "edge", "voice": "hi-IN-MadhurNeural"}`.
+   - **Several people talking** (one part = one person's line): give each part its own `"voices"`, `"pitches"` (Hz, so two people can
+     share a voice) and `"say"` (the line in Devanagari with as many words; the screen keeps the Hinglish). Same person, same voice
+     and pitch in every reel; Bunty, Meera and the others are in `docs\studio\CAST.md`.
    - **His own recording:** only if Rohan gives you one. Add `"mode": "raw"`, `"recording": "<full path>"` and
      `"layout": "voice" | "me" | "screen" | "split"` (split also needs `"facecam"`) to `style`. The script must match
-     what he said in the recording.
+     what he said in the recording. Umms and long pauses are cut out (not with `screen` and `split`);
+     `"raw_tidy": false` keeps them.
 3. **Import, then make** (from this folder):
 
    ```
@@ -56,8 +60,8 @@ that part's background. ClipCrop still adds the voice, captions and music on top
      (pixel-art effects), `tools\shotcraft` (Remotion shot recipes), `tools\ghosteditor` (video editing recipes),
      `tools\motionskills` (56 motion graphics skills), `tools\threejsskills` (three.js 3D scenes), `tools\cinetic`
      (cinematic launch films), `tools\motionmaxxing` (motion design taste rules). Read each one's README / SKILL.md / AGENTS.md
-     and follow it; install any packages it needs inside its own folder. Opuscar's style texts are non-commercial
-     (CC BY-NC): tell Rohan if a reel is for paid work.
+     and follow it; install any packages it needs inside its own folder. Reels made
+     with Opuscar's styles may be used for paid work too.
 2. **Write the script JSON** in `inbox\` as above, then **get the exact timing** before animating:
 
    ```
@@ -80,22 +84,35 @@ that part's background. ClipCrop still adds the voice, captions and music on top
 
 When the prompt says "section 'Studio'":
 
-1. Write the scripts as JSON into `inbox\<date>-<topic>.json` (same format as "Make reels").
+1. Write the scripts as JSON into `inbox\<date>-<topic>.json` (same format as "Make reels"). If Rohan gave a
+   length, check it now with `cli.py timings inbox\<file>.json` and fix the script first: every script you prepare
+   gets its own project, and all of them are rendered. **Music:** unless Rohan asked for none, run
+   `cli.py sounds`, choose the track whose mood fits, and set `"music": "<its path>"` in `style`.
 2. Run `.venv\Scripts\python cli.py studio-prepare inbox\<file>.json`. It prints one project folder per script
    (`studio\<date>-<id>\`) with `voice.wav`, `timings.json` (when each part and word is spoken), `index.html`
    and one empty scene per part: `compositions\scene01.html`, `scene02.html`, ...
-3. Animate each scene: edit only `compositions\sceneNN.html` inside the printed folders. Keep the
+3. **Read `docs\studio\STYLES.md` and follow it**: it picks the reel's look and techniques from the installed style
+   libraries, and says how to check your work. Write the project's `LOOK.md` before the first scene.
+4. Animate each scene: edit only `compositions\sceneNN.html` inside the printed folders. Keep the
    `<template>`, its `data-composition-id` and `data-duration`, and register the GSAP timeline in
    `window.__timelines["sceneNN"]`. Time word pops to `timings.json` (`words[].at` is seconds from the part's start).
-   Portrait 1080x1920. Don't edit `index.html`, `voice.wav` or `timings.json`.
-4. Re-read a scene file right before you change it: Rohan may have edited it in the Studio.
-5. Don't render and don't run `hyperframes render`: ClipCrop renders every project when you finish.
+   Portrait 1080x1920. If the script has music, its
+   beat times are in `beats\*.json`: cut and hit on them. Don't edit `index.html`, `voice.wav` or `timings.json`.
+5. Re-read a scene file right before you change it: Rohan may have edited it in the Studio.
+6. Don't render and don't run `hyperframes render` (`cli.py studio-look` is how you see your work): ClipCrop renders every project when you finish.
    Never press or call HyperFrames "Share" (it puts the video online).
-6. Helpers: you may split the work between up to 4 helpers named `script`, `motion`, `sound`, `review`.
-   Before working on a scene, append one line to `<project>\.activity.jsonl`:
+7. Helpers: you may split the work between up to 4 helpers named `script`, `motion`, `sound`, `review`.
+   Give each helper its own scenes. Right before working on a scene (not all at once), append one line to `studio\<folder name>\.activity.jsonl` (inside that reel's folder):
    `{"project": "<folder name>", "agent": "motion", "scene": 2, "doing": "kinetic title"}`
    (agent is your helper name, or `main`). ClipCrop draws an arrow on that scene for it.
-   Antigravity: if helpers can't run headless, do it all as one agent and use `main`.
+   Antigravity: don't start helpers here, do it all as one agent and use `main` (ClipCrop can't see what an
+   Antigravity helper writes, so it couldn't tell Rohan's edits from the helper's).
+   **His face** (reels with `face.mp4`): the `<video id="face-N">` clips in `index.html`. Change them only when he asks,
+   for example "my face full screen in scene 2". `face-big` = full screen, before the scene layers, track 0, and that scene
+   needs a transparent background. `face-half` = lower half, `face-card` = in the corner: both after the scene layers,
+   track 8. `data-media-start` always equals `data-start`, or his lips leave his voice; two face clips never overlap.
+8. Rohan can pause you, edit, and resume you, or send a sentence about a project ("selected" is what he clicked in
+   the Studio). Do exactly that, and keep every change he made.
 
 ## Rules
 

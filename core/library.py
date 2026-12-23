@@ -171,7 +171,15 @@ def load_folder(folder):
 # ---------- state ----------
 
 def load_state():
-    return _read(paths.STATE, {})
+    """What became of each script. Videos are stored with their full path: after ClipCrop's folder was moved or copied to
+    another PC, a video that isn't there any more is looked up by name in the output folder."""
+    state = _read(paths.STATE, {})
+    for info in state.values():
+        video = info.get("video") or ""
+        here = os.path.join(paths.OUTPUT, os.path.basename(video))
+        if video and not os.path.exists(video) and os.path.exists(here):
+            info["video"] = here
+    return state
 
 
 def save_state(state):

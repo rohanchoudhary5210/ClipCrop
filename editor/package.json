@@ -1,0 +1,21 @@
+{
+  "name": "clipcrop-editor",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "bun run --cwd packages/studio build"
+  },
+  "devDependencies": {
+    "bun": "1.5.0"
+  },
+  "overrides": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tinypool": "2.1.2"
+  }
+}

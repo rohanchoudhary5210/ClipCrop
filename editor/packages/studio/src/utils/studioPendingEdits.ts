@@ -1,0 +1,401 @@
+import { StudioFileConflictError, type StudioSaveDrainResult } from "./studioSaveDiagnostics";
+import { isTypingTarget } from "@hyperframes/core/typing-target";
+import { frameFactsChanged } from "../player/lib/frameFacts";
+import { generateId } from "./generateId";
+
+const STUDIO_FLUSH_PENDING_EDITS_EVENT = "hf-studio-flush-pending-edits";
+
+interface StudioFlushPendingEditsDetail {
+  promises: Array<Promise<unknown>>;
+}
+
+export type StudioPendingEditsDrainResult = StudioSaveDrainResult & { editIds: string[] };
+
+export type StudioEditRevert = () => () => void;
+
+interface PendingEdit {
+  editId: string;
+  revert: StudioEditRevert | null;
+  landed: () => Promise<boolean>;
+  redraws: Array<() => void>;
+  showAgain: (() => void) | null;
+  claimsAtBegin: number;
+}
+
+export interface StudioEditInFlight {
+  reverted: () => boolean;
+  within: <T>(run: () => T) => T;
+  drawUnlessUndone: (draw: () => void) => void;
+  drawKeepingUndone: <T>(draw: () => T) => T;
+  markSaved: () => void;
+}
+
+const pendingEdits = new Map<Promise<unknown>, PendingEdit>();
+let historyClaims: () => number = () => 0;
+
+export function setStudioPendingEditClaimClock(read: (() => number) | null): void {
+  historyClaims = read ?? (() => 0);
+}
+
+let allSettled: (() => void) | null = null;
+
+export function setStudioPendingEditsSettled(run: (() => void) | null): void {
+  allSettled = run;
+}
+const NOT_SAVED = () => Promise.resolve(false);
+let cancelWaitingPress: (() => boolean) | null = null;
+
+export function setStudioWaitingPressCancel(cancel: (() => boolean) | null): void {
+  cancelWaitingPress = cancel;
+}
+
+export function cancelNewestStudioWaitingPress(): boolean {
+  return cancelWaitingPress?.() ?? false;
+}
+let adopting: StudioEditInFlight | null = null;
+let editing: string | null = null;
+
+export function adoptingStudioPendingEdit(): StudioEditInFlight | null {
+  return adopting;
+}
+
+export type StudioEditIds = [string, ...string[]];
+
+export function currentStudioEditIds(): StudioEditIds | null {
+  return editing ? [editing] : null;
+}
+
+export function openingStudioEdit<Args extends unknown[], R>(
+  run: (editIds: StudioEditIds, ...args: Args) => R,
+): (...args: Args) => R {
+  return (...args) => openStudioEdit((editIds) => run(editIds, ...args));
+}
+
+export function inCapturedStudioEdit<Args extends unknown[], R>(
+  run: (...args: Args) => R,
+): (...args: Args) => R {
+  const editIds = currentStudioEditIds();
+  return (...args) => (editIds ? runInEdit(editIds[0], () => run(...args)) : run(...args));
+}
+
+export function newStudioEditIds(): StudioEditIds {
+  return [generateId()];
+}
+
+export function inStudioEdit<T>(editIds: StudioEditIds, run: () => T): T {
+  return asEdit(editIds[0], run);
+}
+
+function asEdit<T>(editId: string, run: () => T): T {
+  const outer = editing;
+  editing = editId;
+  try {
+    return run();
+  } finally {
+    editing = outer;
+  }
+}
+
+function waitForPostBlurEffects(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function inspectDrainFailures(results: PromiseSettledResult<unknown>[]): {
+  conflict?: StudioFileConflictError;
+  firstFailure?: PromiseRejectedResult;
+} {
+  let firstFailure: PromiseRejectedResult | undefined;
+  for (const result of results) {
+    if (result.status !== "rejected") continue;
+    if (result.reason instanceof StudioFileConflictError) return { conflict: result.reason };
+    firstFailure ??= result;
+  }
+  return { firstFailure };
+}
+
+function focusedField(): HTMLElement | null {
+  const active = document.activeElement;
+  return active instanceof HTMLElement && isTypingTarget(active) ? active : null;
+}
+
+export function hasStudioPendingEdits(): boolean {
+  return pendingEdits.size > 0 || focusedField() !== null;
+}
+
+const shownRestores = new Set<Promise<void>>();
+
+export function beginStudioShownRestore(): () => void {
+  let end = () => {};
+  const landed = new Promise<void>((resolve) => (end = resolve));
+  shownRestores.add(landed);
+  markEditsSavingOnPage();
+  void landed.then(() => {
+    shownRestores.delete(landed);
+    markEditsSavingOnPage();
+  });
+  return end;
+}
+
+export function isStudioEditSaving(): boolean {
+  return pendingEdits.size > 0 || shownRestores.size > 0;
+}
+
+function markEditsSavingOnPage(): void {
+  frameFactsChanged("save");
+  globalThis.document?.documentElement.toggleAttribute(
+    "data-studio-edits-saving",
+    isStudioEditSaving(),
+  );
+}
+
+export function afterStudioPendingEdits(run: () => void): () => void {
+  let waiting = true;
+  const check = () => {
+    if (!waiting) return;
+    if (isStudioEditSaving()) {
+      void Promise.allSettled([...pendingEdits.keys(), ...shownRestores]).then(check);
+      return;
+    }
+    waiting = false;
+    run();
+  };
+  check();
+  return () => {
+    waiting = false;
+  };
+}
+
+function trackStudioPendingEdit(result: Promise<unknown> | unknown): Promise<unknown> | undefined {
+  return register(result, editing ?? generateId());
+}
+
+function register(result: unknown, editId: string): Promise<unknown> | undefined {
+  if (!result) return undefined;
+  const promise = Promise.resolve(result);
+  if (adopting || pendingEdits.has(promise)) return promise;
+  pendingEdits.set(promise, {
+    editId,
+    revert: null,
+    landed: NOT_SAVED,
+    redraws: [],
+    showAgain: null,
+    claimsAtBegin: historyClaims(),
+  });
+  markEditsSavingOnPage();
+  const done = () => {
+    pendingEdits.delete(promise);
+    markEditsSavingOnPage();
+    if (!pendingEdits.size) allSettled?.();
+  };
+  promise.then(done, done);
+  return promise;
+}
+
+function runInEdit<T>(editId: string, run: () => T): T {
+  const result = asEdit(editId, run);
+  if (result instanceof Promise) register(result, editId);
+  return result;
+}
+
+export function openStudioEdit<T>(run: (editIds: StudioEditIds) => T): T {
+  const editId = editing ?? generateId();
+  return runInEdit(editId, () => run([editId]));
+}
+
+export function startStudioPendingEdit(
+  start: (editIds: StudioEditIds) => unknown,
+): Promise<unknown> | undefined {
+  const editId = editing ?? generateId();
+  return register(
+    asEdit(editId, () => start([editId])),
+    editId,
+  );
+}
+
+function startEdit(start: () => unknown): Promise<unknown> | undefined {
+  if (adopting) return trackStudioPendingEdit(start());
+  const editId = generateId();
+  return register(asEdit(editId, start), editId);
+}
+
+let flushedSavesStillWriting: Promise<unknown> | null = null;
+
+function commitOlderDebouncedEdits(): void {
+  if (typeof window === "undefined" || adopting) return;
+  const detail: StudioFlushPendingEditsDetail = { promises: [] };
+  window.dispatchEvent(
+    new CustomEvent<StudioFlushPendingEditsDetail>(STUDIO_FLUSH_PENDING_EDITS_EVENT, { detail }),
+  );
+  if (!detail.promises.length) return;
+  const saves = Promise.allSettled([flushedSavesStillWriting, ...detail.promises]);
+  flushedSavesStillWriting = saves;
+  void saves.then(() => {
+    if (flushedSavesStillWriting === saves) flushedSavesStillWriting = null;
+  });
+}
+
+function afterOlderSaves<T>(run: () => T): Promise<T> | null {
+  return flushedSavesStillWriting && flushedSavesStillWriting.then(run);
+}
+
+export function trackedStudioEdit<Args extends unknown[], R>(
+  edit: (...args: Args) => R,
+  { afterOlderSaves: waits = false } = {},
+): (...args: Args) => R {
+  return (...args) => {
+    commitOlderDebouncedEdits();
+    if (adopting) return edit(...args);
+    const editId = editing ?? generateId();
+    const run = () => asEdit(editId, () => edit(...args));
+    const deferred = waits ? afterOlderSaves(run) : null;
+    if (deferred) return register(deferred, editId) as R;
+    const result = run();
+    if (result instanceof Promise) register(result, editId);
+    return result;
+  };
+}
+
+export function openTrackedStudioEdit<T>(run: (editIds: StudioEditIds) => T): T {
+  commitOlderDebouncedEdits();
+  return openStudioEdit(run);
+}
+
+export function beginStudioPendingEdit(revert: StudioEditRevert | null) {
+  commitOlderDebouncedEdits();
+  let settle!: (saved?: Promise<unknown>) => void;
+  const promise = trackStudioPendingEdit(new Promise<unknown>((resolve) => (settle = resolve)))!;
+  const entry = pendingEdits.get(promise)!;
+  entry.revert = revert;
+  let landed = Promise.resolve(false);
+  let saved = false;
+  entry.landed = () => landed;
+  const inFlight: StudioEditInFlight = {
+    reverted: () => entry.revert === null && revert !== null,
+    within(run) {
+      const outer = adopting;
+      adopting = inFlight;
+      try {
+        return asEdit(entry.editId, run);
+      } finally {
+        adopting = outer;
+      }
+    },
+    drawUnlessUndone(draw) {
+      if (inFlight.reverted()) entry.redraws.push(draw);
+      else draw();
+    },
+    drawKeepingUndone(draw) {
+      if (!inFlight.reverted()) return draw();
+      entry.showAgain?.();
+      try {
+        return draw();
+      } finally {
+        entry.showAgain = revert!();
+      }
+    },
+    markSaved: () => void (saved = true),
+  };
+  return {
+    settle,
+    reverted: inFlight.reverted,
+    // Only what `start` registers synchronously is adopted; a later write joins only through `within`.
+    adopt<T>(start: () => T): T {
+      try {
+        const deferred = afterOlderSaves(() => inFlight.within(start));
+        const committed = (deferred ?? inFlight.within(start)) as T;
+        landed = Promise.resolve(committed).then(
+          () => true,
+          () => saved,
+        );
+        return committed;
+      } catch (error) {
+        settle();
+        throw error;
+      }
+    },
+  };
+}
+
+export function paintBackNewestStudioPendingEdit(): {
+  showAgain: () => void;
+  landed: () => Promise<boolean>;
+  claimsAtBegin: number;
+} | null {
+  const entries = [...pendingEdits.values()];
+  const editId = entries.at(-1)?.editId;
+  const newest = entries.findLast((entry) => entry.editId === editId && entry.revert);
+  const revert = newest?.revert;
+  if (!newest || !revert) return null;
+  newest.revert = null;
+  newest.showAgain = revert();
+  return {
+    showAgain: () => {
+      newest.showAgain?.();
+      for (const redraw of newest.redraws.splice(0)) redraw();
+    },
+    landed: newest.landed,
+    claimsAtBegin: newest.claimsAtBegin,
+  };
+}
+
+export function revertNewestStudioPendingEdit(): (() => void) | null {
+  return paintBackNewestStudioPendingEdit()?.showAgain ?? null;
+}
+
+const openEdits = new Set<() => unknown>();
+
+export function settleOnDrain(settle: () => unknown): () => void {
+  openEdits.add(settle);
+  return () => openEdits.delete(settle);
+}
+
+export async function flushStudioPendingEdits({
+  onlyCurrent = false,
+} = {}): Promise<StudioPendingEditsDrainResult> {
+  const active = focusedField();
+  if (active) startEdit(() => void active.blur());
+  const editIds = new Set([...pendingEdits.values()].map((edit) => edit.editId));
+  if (active) {
+    // ponytail: keep blur commits, then cross one task so effects the blur runs can add their listener.
+    await Promise.resolve();
+    await waitForPostBlurEffects();
+  }
+  const started = [...openEdits].map((settle) => startEdit(settle));
+  const detail: StudioFlushPendingEditsDetail = { promises: [] };
+  window.dispatchEvent(
+    new CustomEvent<StudioFlushPendingEditsDetail>(STUDIO_FLUSH_PENDING_EDITS_EVENT, { detail }),
+  );
+  for (const edit of [...started, ...detail.promises]) {
+    const editId = edit && pendingEdits.get(edit)?.editId;
+    if (editId) editIds.add(editId);
+  }
+  const current = onlyCurrent ? new Set(pendingEdits.keys()) : null;
+  const waiting = () => [...pendingEdits.keys()].filter((edit) => !current || current.has(edit));
+  let conflict: StudioFileConflictError | undefined;
+  let firstFailure: PromiseRejectedResult | undefined;
+  while (detail.promises.length > 0 || waiting().length > 0) {
+    const promises = [...detail.promises, ...waiting()];
+    detail.promises = [];
+    const batchFailures = inspectDrainFailures(await Promise.allSettled(promises));
+    conflict ??= batchFailures.conflict;
+    firstFailure ??= batchFailures.firstFailure;
+  }
+  const flushed = [...editIds];
+  if (conflict) return { status: "conflict", error: conflict, editIds: flushed };
+  return firstFailure
+    ? { status: "failed", error: firstFailure.reason, editIds: flushed }
+    : { status: "clean", editIds: flushed };
+}
+
+export function addStudioPendingEditFlushListener(
+  handler: () => Promise<unknown> | unknown,
+): () => void {
+  const listener = (event: Event) => {
+    const detail = (event as CustomEvent<StudioFlushPendingEditsDetail>).detail;
+    if (!detail?.promises) return;
+    const promise = startEdit(handler);
+    if (promise) detail.promises.push(promise);
+  };
+  window.addEventListener(STUDIO_FLUSH_PENDING_EDITS_EVENT, listener);
+  return () => window.removeEventListener(STUDIO_FLUSH_PENDING_EDITS_EVENT, listener);
+}

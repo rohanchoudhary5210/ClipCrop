@@ -119,3 +119,28 @@ def test_words_for_caches_by_file(tmp_path, monkeypatch):
     os.utime(rec, (1, 1))
     words_for(str(rec), transcriber=fake)
     assert len(calls) == 2
+
+
+def test_the_engine_is_asked_to_write_umms_down(tmp_path, fake_audio):
+    """Without the hint it leaves them out and hides their time in the next word, so nothing could cut them."""
+    asked = {}
+
+    class Model(_FakeModel):
+        def transcribe(self, audio, **kwargs):
+            asked.update(kwargs)
+            return super().transcribe(audio, **kwargs)
+    transcribe(str(tmp_path / "x.mkv"), model_factory=Model)
+    assert "umm" in asked["hotwords"].lower()  # hotwords, not initial_prompt: that one is forgotten after 30 seconds
+
+
+def test_words_heard_before_the_hint_are_heard_again(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    monkeypatch.setattr("core.paths.DATA", str(tmp_path / "data"))
+    rec = tmp_path / "me.mkv"
+    rec.write_bytes(b"one")
+    st = os.stat(rec)
+    old = tmp_path / "data" / "raw" / (hashlib.sha1(f"{rec}|{st.st_size}|{st.st_mtime_ns}".encode()).hexdigest() + ".json")
+    old.parent.mkdir(parents=True)
+    old.write_text(json.dumps([["old", 0, 1]]))
+    assert words_for(str(rec), transcriber=lambda path: [Word("new", 0.0, 0.3)]) == [Word("new", 0.0, 0.3)]

@@ -10,7 +10,7 @@ from core.raw.transcribe import Word, transcribe
 
 def _cache_file(path: str) -> str:
     st = os.stat(path)
-    key = f"{os.path.abspath(path)}|{st.st_size}|{st.st_mtime_ns}"
+    key = f"{os.path.abspath(path)}|{st.st_size}|{st.st_mtime_ns}|umms"  # umms: heard with them written down
     return os.path.join(paths.DATA, "raw", hashlib.sha1(key.encode("utf-8")).hexdigest() + ".json")
 
 

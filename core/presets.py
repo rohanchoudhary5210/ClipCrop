@@ -6,8 +6,9 @@ import os
 from . import paths
 
 FILE = os.path.join(paths.DATA, "styles.json")
-PER_PART = ("backgrounds", "bg_starts", "zooms", "pauses", "rates", "zoom_amts", "cap_ys", "cap_hide", "fits")
-RAW = ("mode", "recording", "layout", "facecam", "facecam_offset", "raw_takes")  # belong to one recording, not a look
+PER_PART = ("backgrounds", "bg_starts", "zooms", "pauses", "rates", "zoom_amts", "cap_ys", "cap_hide", "fits",
+            "voices", "pitches", "say")
+RAW = ("mode", "recording", "layout", "facecam", "facecam_offset", "raw_takes", "raw_heard", "raw_tidy", "face")  # belong to one recording, not a look
 
 
 def load():
