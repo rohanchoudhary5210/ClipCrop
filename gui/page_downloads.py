@@ -46,7 +46,9 @@ class Row:
         act.grid_propagate(False)
         act.pack_propagate(False)
         self.act = act
-        self.btn = Btn(act, "Download", lambda: page.start(self.cid), kind="primary", icon="download")
+        self.btn = Btn(act, "Download", lambda: page.start(self.cid), kind="primary" if comp.get("required") else "ghost",
+                       icon="download")
+        self.fill = self.btn.base
         self.done_lbl = label(act, "Installed", size=10)
         self.done_lbl.configure(fg=C["green"])
         self.use = None
@@ -73,8 +75,7 @@ class Row:
         else:
             self.icon.configure(text=ICONS["download"], bg=C["card2"], fg=C["fg2"])
             self.act.configure(height=36)
-            self.btn.base = C["prim"]
-            self.btn.configure(text="Download", bg=C["prim"])
+            self.btn.configure(text="Download", bg=self.fill)
             self.btn.enable(True)
             self.btn.pack(side="top", anchor="e")
         self.pline.grid_forget()

@@ -58,16 +58,16 @@ def _pick_music(cfg, log):
     if choice.lower() == "none":
         return None
     if choice:
-        p = choice if os.path.isabs(choice) else os.path.join(paths.BASE, choice)
+        p = paths.full(choice)
         if os.path.exists(p):
             return p
         log(f"  music file not found ({choice}) - using a random track")
-    music = [os.path.join(paths.MUSIC, m) for m in os.listdir(paths.MUSIC) if m.lower().endswith(AUDIO_EXT)]
+    music = [os.path.join(paths.MUSIC, m) for m in paths.files(paths.MUSIC) if m.lower().endswith(AUDIO_EXT)]
     return random.choice(music) if music else None
 
 
 PER_PART = ("backgrounds", "bg_starts", "zooms", "pauses", "rates", "zoom_amts", "cap_ys", "cap_hide", "fits",
-            "raw_takes")
+            "raw_takes", "voices", "pitches", "say")
 
 
 def make_preview(script, idx, cfg, secrets, log=print):
@@ -88,6 +88,42 @@ def make_preview(script, idx, cfg, secrets, log=print):
     return make_reel(sub, dict(cfg, quality="standard"), secrets, log, out_dir=out_dir, record=False)
 
 
+def line_timings(script, cfg, secrets, log=print, voice_out=None, face_out=None):
+    """Make the reel's voice only and return when each part plays, so a coded animation can be made to fit it:
+    [{part, text, start, end, duration, words: [{text, at, end}]}] (word times are from the part's start).
+    A part's background clip plays for exactly `duration` seconds in the finished reel.
+    voice_out: also copy the voice to this path. face_out: and his own video, cut to match it, if he recorded one."""
+    sid = script["id"]
+    cfg = style.effective(script, cfg, log)
+    segments = [script["hook"]] + list(script["lines"]) + ([script["cta"]] if script.get("cta") else [])
+    work = os.path.join(paths.WORK, sid + "-timing")
+    shutil.rmtree(work, ignore_errors=True)
+    os.makedirs(work)
+    kept = list(range(len(segments)))
+    if cfg.get("mode") == "raw":
+        from .raw import render as raw_render
+        voice, seg_times, words, base, kept = raw_render.make_raw(script, cfg, work, log)
+        if base and face_out:  # small enough for the browser, with a key frame every second to jump to
+            ff.run(["-i", base, "-an", "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-g", "30", "-pix_fmt", "yuv420p",
+                    "-movflags", "+faststart", face_out])
+        if voice_out:  # phones record quietly, and the music's volume is set for a normal voice
+            even = os.path.join(work, "even.wav")
+            ff.run(["-i", voice, "-af", "loudnorm=I=-16:TP=-1.5", "-ar", "44100", "-ac", "1", even])
+            voice = even
+    else:
+        voice, seg_times, words = tts.make_voice(segments, work, cfg, paths.HOME)
+    if voice_out:  # a Studio project keeps the exact voice these timings came from
+        os.makedirs(os.path.dirname(voice_out), exist_ok=True)
+        shutil.copyfile(voice, voice_out)
+    out = []
+    for n, (i, (s, e)) in enumerate(zip(kept, seg_times)):
+        out.append({"part": i, "text": segments[i], "start": round(s, 3), "end": round(e, 3),
+                    "duration": round(e - s, 3),
+                    "words": [{"text": w["text"], "at": round(w["start"] - s, 3), "end": round(w["end"] - s, 3)}
+                              for w in words if w.get("seg") == n]})
+    return out
+
+
 def make_reel(script, cfg, secrets, log=print, out_dir=None, record=True):
     sid = script["id"]
     cfg = style.effective(script, cfg, log)
@@ -97,7 +133,7 @@ def make_reel(script, cfg, secrets, log=print, out_dir=None, record=True):
     os.makedirs(work)
     enc = ff.pick_encoder(cfg.get("encoder", "auto"))
 
-    base = None
+    base, kept = None, range(len(segments))
     if cfg.get("mode") == "raw":  # your recording is the voice (and, except for My voice, the video)
         from .raw import render as raw_render
 
@@ -109,7 +145,7 @@ def make_reel(script, cfg, secrets, log=print, out_dir=None, record=True):
                 cfg[k] = [cfg[k][i] if i < len(cfg[k]) else None for i in kept]
     else:
         log(f"[{sid}] voice ({cfg.get('tts_engine')})...")
-        voice, seg_times, words = tts.make_voice(segments, work, cfg, paths.BASE)
+        voice, seg_times, words = tts.make_voice(segments, work, cfg, paths.HOME)
     total = ff.duration(voice)
     if total > 89:
         log(f"  warning: reel is {total:.0f}s (Facebook reels max 90s). Shorten the script.")
@@ -174,5 +210,10 @@ def make_reel(script, cfg, secrets, log=print, out_dir=None, record=True):
                       voice=cfg.get("voice") if cfg.get("tts_engine") == "edge" else cfg.get("tts_engine"),
                       music=os.path.basename(track) if track else "",
                       made_at=datetime.datetime.now().isoformat(timespec="seconds"))
+    from .studio import clcp  # it needs this module
+    clcp.beside(out_mp4, clcp.save_frames, script, cfg, {
+        "backgrounds": {} if base else {i: v["path"] for i, v in zip(kept, vis) if v.get("path")}, "music": track,
+        "recording": cfg.get("recording") if cfg.get("mode") == "raw" else "",
+        "facecam": cfg.get("facecam") if cfg.get("mode") == "raw" and cfg.get("layout") == "split" else ""}, log=log)
     log(f"[{sid}] done -> {os.path.basename(out_mp4)} ({total:.1f}s)")
     return out_mp4

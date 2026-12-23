@@ -1,6 +1,6 @@
 """Folder locations. Works both as .py and as a built .exe (files live next to the exe).
 
-Layout of the ClipCrop folder:
+Layout of the ClipCrop folder (an installed ClipCrop keeps all of this except docs\\ in C:\\Users\\<name>\\ClipCrop, see HOME):
   config.yaml, secrets.yaml      settings and keys
   data\\                          your script list + reel status
   tools\\ffmpeg  tools\\piper      downloaded engines
@@ -17,17 +17,24 @@ if getattr(sys, "frozen", False):
 else:
     BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+# The user's own files. The installer leaves a file called "installed" next to the program: Windows doesn't let a program
+# write there, and an update replaces that folder.
+INSTALLED = os.path.exists(os.path.join(BASE, "installed"))
+HOME = os.path.join(os.path.expanduser("~"), "ClipCrop") if INSTALLED else BASE
+
 # bundled read-only files (logo etc.): inside the exe they are unpacked to a temp folder
 RES = getattr(sys, "_MEIPASS", BASE)
 ASSETS = os.path.join(RES, "assets")
 
-CONFIG = os.path.join(BASE, "config.yaml")
-SECRETS = os.path.join(BASE, "secrets.yaml")
-DATA = os.path.join(BASE, "data")
+CONFIG = os.path.join(HOME, "config.yaml")
+SECRETS = os.path.join(HOME, "secrets.yaml")
+DATA = os.path.join(HOME, "data")
 LIBRARY = os.path.join(DATA, "library.json")
 STATE = os.path.join(DATA, "state.json")
 DOCS = os.path.join(BASE, "docs")
-TOOLS = os.path.join(BASE, "tools")
+TOOLS = os.path.join(HOME, "tools")
+STUDIO = os.path.join(HOME, "studio")  # one HyperFrames project per Studio reel
+SOUNDS = os.path.join(HOME, "sounds")  # sound effects for Studio reels
 FFMPEG_DIR = os.path.join(TOOLS, "ffmpeg")
 PIPER_DIR = os.path.join(TOOLS, "piper")
 
@@ -38,9 +45,22 @@ CACHE = os.path.join(APPDATA, "cache")
 PEXELS_CLIPS = os.path.join(CACHE, "pexels")
 
 # user folders: defaults inside the ClipCrop folder, changeable in Settings -> Folders
-DEFAULT_FOLDERS = {"output": os.path.join(BASE, "output"), "music": os.path.join(BASE, "music"),
-                   "clips": os.path.join(BASE, "clips"), "fonts": os.path.join(BASE, "fonts")}
+DEFAULT_FOLDERS = {"output": os.path.join(HOME, "output"), "music": os.path.join(HOME, "music"),
+                   "clips": os.path.join(HOME, "clips"), "fonts": os.path.join(HOME, "fonts")}
 OUTPUT, MUSIC, MY_CLIPS, FONTS = (DEFAULT_FOLDERS[k] for k in ("output", "music", "clips", "fonts"))
+
+
+def rel(p):
+    """Store paths inside HOME as relative (so the folder can be moved), others as absolute."""
+    try:
+        r = os.path.relpath(p, HOME)
+        return p if r.startswith("..") else r.replace("\\", "/")
+    except ValueError:  # another drive
+        return p
+
+
+def full(p):
+    return p if not p or os.path.isabs(p) else os.path.join(HOME, p)
 
 
 def folder(key, folders=None):
@@ -49,7 +69,7 @@ def folder(key, folders=None):
     if not val:
         return DEFAULT_FOLDERS[key]
     val = os.path.expandvars(os.path.expanduser(val))
-    return val if os.path.isabs(val) else os.path.join(BASE, val)
+    return full(val)
 
 
 def apply(folders):
@@ -63,10 +83,34 @@ def apply(folders):
             pass  # e.g. a USB drive that isn't plugged in
 
 
+def files(d):
+    """The names in a user folder; none when it isn't there, e.g. on a drive that isn't plugged in."""
+    return sorted(os.listdir(d)) if os.path.isdir(d) else []
+
+
+def for_the_ai():
+    """The AI works in HOME. An installed ClipCrop puts its instructions and cli.py there too."""
+    if HOME == BASE:
+        return
+    python = sys.executable.replace("pythonw.exe", "python.exe")
+    python = f'"{python}"' if " " in python else python
+    guides = os.path.join(DOCS, "studio")
+    texts = {f: os.path.join(BASE, f) for f in ("AGENTS.md", "CLAUDE.md", "GEMINI.md")}
+    texts.update({os.path.join("docs", "studio", f): os.path.join(guides, f) for f in files(guides)})
+    for name, src in texts.items():
+        with open(src, encoding="utf-8") as f:
+            text = f.read().replace(".venv\\Scripts\\python", python)
+        os.makedirs(os.path.dirname(os.path.join(HOME, name)), exist_ok=True)
+        with open(os.path.join(HOME, name), "w", encoding="utf-8") as f:
+            f.write(text)
+    with open(os.path.join(HOME, "cli.py"), "w", encoding="utf-8") as f:
+        f.write(f"import runpy, sys\nsys.path.insert(0, {BASE!r})\nrunpy.run_path({os.path.join(BASE, 'cli.py')!r}, run_name='__main__')\n")
+
+
 def _migrate():
     """Move files from the old layout (scripts/library.json, state.json, piper/, ffmpeg/, work/, cache/)."""
-    moves = [(os.path.join(BASE, "scripts", "library.json"), LIBRARY), (os.path.join(BASE, "state.json"), STATE),
-             (os.path.join(BASE, "piper"), PIPER_DIR), (os.path.join(BASE, "ffmpeg"), FFMPEG_DIR)]
+    moves = [(os.path.join(HOME, "scripts", "library.json"), LIBRARY), (os.path.join(HOME, "state.json"), STATE),
+             (os.path.join(HOME, "piper"), PIPER_DIR), (os.path.join(HOME, "ffmpeg"), FFMPEG_DIR)]
     for old, new in moves:
         if os.path.exists(old) and not os.path.exists(new):
             try:
@@ -75,7 +119,7 @@ def _migrate():
             except OSError:
                 pass
     for old in ("work", "cache", os.path.join("clips", "pexels")):  # temp folders now live in APPDATA
-        p = os.path.join(BASE, old)
+        p = os.path.join(HOME, old)
         if os.path.isdir(p):
             shutil.rmtree(p, ignore_errors=True)
 

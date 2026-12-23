@@ -12,6 +12,9 @@ music_volume: 0.12
 font: Arial Black
 caption_words_per_chunk: 3
 caption_uppercase: true
+caption_outline: 7
+caption_box: false
+clip_fit: fill
 caption_size: 90
 caption_color: FFFFFF
 highlight_color: FFE600
@@ -22,6 +25,10 @@ zoom_amount: 0.08
 encoder: auto
 quality: best
 fps: 30
+ai:
+  agent: agy
+  model: gemini-helium
+  effort: xhigh
 upload:
   mode: manual
   post_times:
@@ -34,3 +41,9 @@ folders:
   music: ''
   clips: ''
   fonts: ''
+coded_reel:
+  project: C:\Users\orcas\.gemini\antigravity\brain\d78b3b81-9fa4-4724-881f-3e56b5fc8a8f\scratch\hf_reel_v2
+  hyperframes: C:\Users\orcas\.gemini\antigravity\brain\d78b3b81-9fa4-4724-881f-3e56b5fc8a8f\scratch\hf_tool\node_modules\.bin\hyperframes.cmd
+  output: C:\Users\orcas\.gemini\antigravity\brain\d78b3b81-9fa4-4724-881f-3e56b5fc8a8f\scratch\hf_reel_v2\renders\edited_reel.mp4
+  gpu: true
+tutorial_seen: true

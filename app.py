@@ -8,18 +8,20 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, font as tkfont, messagebox, ttk
 
-from core import config, downloads, ff, fonts, library, paths, pipeline, thumbs
+from core import config, downloads, ff, fonts, library, paths, pipeline, thumbs, tts, winopen
 from gui.page_batch import BatchPage
+from gui.page_coded import CodedPage
 from gui.page_create import CreatePage
 from gui.page_downloads import DownloadsPage
 from gui.page_misc import HelpPage, PromptPage
 from gui.page_settings import SettingsPage
+from gui.page_studio import StudioPage
 from gui import widgets as W
 from gui.widgets import C, F, FM, Btn, icon_label, install_wheel, label, voice_choices
 
 APP_NAME = "ClipCrop"
 NAV = [("create", "video", "New reel"), ("batch", "list", "Batch"), ("prompt", "edit", "Write scripts"),
-       ("downloads", "download", "Downloads"), ("settings", "settings", "Settings")]
+       ("studio", "play", "Studio"), ("coded", "video", "Coded reel"), ("downloads", "download", "Downloads"), ("settings", "settings", "Settings")]
 COMMON_FONTS = ["Arial Black", "Impact", "Segoe UI Black", "Bahnschrift", "Nirmala UI", "Arial", "Verdana",
                 "Montserrat", "Montserrat Black", "Bebas Neue", "Anton", "Poppins", "Roboto"]
 
@@ -44,13 +46,15 @@ class App(tk.Tk):
             pass
         self.geometry("1360x860")
         self.minsize(1180, 740)
-        self.configure(bg=C["bg"])
         W.init_fonts(self)
         try:
             import sv_ttk
             sv_ttk.set_theme("dark")
+            self.update()  # the theme paints its colours once, now; every later style change would repaint over ours
+            self.unbind_class(self.winfo_class(), "<<ThemeChanged>>")
         except Exception:
             ttk.Style(self).theme_use("clam")
+        self.configure(bg=C["bg"])  # after the theme, which paints the window too
         W.flat_fields(self)  # fast-drawing fields: no lag when maximising or switching pages
         st = ttk.Style(self)
         st.configure(".", font=F(10))
@@ -59,14 +63,15 @@ class App(tk.Tk):
         self.option_add("*TCombobox*Listbox.selectBackground", C["on"])
         self.option_add("*TCombobox*Listbox.font", F(10))
 
+        self.cfg, self.sec = config.load_config(), config.load_secrets()  # first: it knows where his folders are
         self.custom_fonts = fonts.load_all()  # fonts\ folder: usable without installing them
         self._font_boxes, self._voice_boxes, self._folder_listeners = [], [], []
         self._build_font_list()
-        self.cfg, self.sec = config.load_config(), config.load_secrets()
         self.q = queue.Queue()
         self.busy, self.stop_flag, self._done_cb = False, False, None
         self.job_total, self.job_done, self.job_step = 0, 0, 0.0
         self._thumbs, self._toast_job = {}, None
+        self._thumb_slots = threading.Semaphore(4)  # each one runs FFmpeg; the look picker asks for 99 at once
         self.quality = tk.StringVar(value=self.cfg.get("quality", "best"))  # shared by Create + Settings
 
         self._sidebar()
@@ -78,15 +83,19 @@ class App(tk.Tk):
 
         self.pages = {"create": CreatePage(self.pages_box, self), "batch": BatchPage(self.pages_box, self),
                       "prompt": PromptPage(self.pages_box, self), "settings": SettingsPage(self.pages_box, self),
-                      "downloads": DownloadsPage(self.pages_box, self), "help": HelpPage(self.pages_box, self)}
+                      "downloads": DownloadsPage(self.pages_box, self), "help": HelpPage(self.pages_box, self),
+                      "coded": CodedPage(self.pages_box, self), "studio": StudioPage(self.pages_box, self)}
         install_wheel(self)
         self.show("create")
         self._badge()
         self.refresh_recent()
         self.update_download_badge()
         self.after(900, self._offer_ffmpeg)
+        self.tutorial = None
+        self.after(1200, self._first_tutorial)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         self.after(120, self._drain)
+        self.after(700, self._watch_files)
         threading.Thread(target=self._system_check, daemon=True).start()
 
     # ================= sidebar =================
@@ -106,12 +115,12 @@ class App(tk.Tk):
         self.nav = {}
         for key, icon, text in NAV:
             self.nav[key] = self._nav_row(side, key, icon, text)
-        # recent reels
+        bottom = tk.Frame(side, bg=C["side"])
+        bottom.pack(side="bottom", fill="x")  # before the recent reels: a small window cuts those short, never Help
         self.recent_box = tk.Frame(side, bg=C["side"])
         self.recent_box.pack(fill="x", padx=20, pady=(24, 0))
-        tk.Frame(side, bg=C["side"]).pack(fill="both", expand=True)
         # status: one quiet line per part, a dot shows ready / missing
-        box = tk.Frame(side, bg=C["side"])
+        box = tk.Frame(bottom, bg=C["side"])
         box.pack(fill="x", padx=20, pady=(0, 8))
         self.sys_rows = {}
         for k, t in (("ffmpeg", "Video engine"), ("gpu", "GPU"), ("net", "Internet"), ("voice", "Voice")):
@@ -124,7 +133,20 @@ class App(tk.Tk):
             v = tk.Label(r, text="…", bg=C["side"], fg=C["fg2"], font=F(9))
             v.pack(side="right")
             self.sys_rows[k] = (dot, v)
-        self.nav["help"] = self._nav_row(side, "help", "help", "Help", pady=(4, 16))
+        for w in self._nav_row(bottom, "tutorial", "info", "Tutorial", pady=(4, 0)):  # not a page: it walks over them
+            w.bind("<Button-1>", lambda e: self.start_tutorial())
+        self.nav["help"] = self._nav_row(bottom, "help", "help", "Help", pady=(0, 16))
+
+    def start_tutorial(self):
+        from gui.tutorial import Tutorial
+        if self.tutorial:
+            self.tutorial.close()
+        self.tutorial = Tutorial(self)
+        return self.tutorial
+
+    def _first_tutorial(self):
+        if not self.tutorial and not self.cfg.get("tutorial_seen") and downloads.installed("ffmpeg"):
+            self.start_tutorial()
 
     def _nav_row(self, side, key, icon, text, pady=(0, 2)):
         row = tk.Frame(side, bg=C["side"], cursor="hand2", height=36)
@@ -178,7 +200,18 @@ class App(tk.Tk):
             tk.Label(t, text=f"{info.get('duration', '?')} s · {when}", bg=C["side"], fg=C["muted"], font=FM(8),
                      anchor="w").pack(fill="x")
             for w in (r, cv, t) + tuple(t.winfo_children()):
-                w.bind("<Button-1>", lambda e, sid=sid: (self.show("create"), self.pages["create"].open_script(sid)))
+                w.bind("<Button-1>", lambda e, sid=sid: self.open_recent(sid))
+
+    def open_recent(self, sid):
+        """A Studio reel opens in the Studio: on the New reel page its frames would be empty."""
+        from core.studio import project
+        folder = next((r["folder"] for r in project.reels() if r["id"] == sid), None)
+        if folder:
+            self.show("studio")
+            self.pages["studio"].open_reel(folder)
+        else:
+            self.show("create")
+            self.pages["create"].open_script(sid)
 
     HIDE = "offscreen"  # hidden pages stay laid out but parked off screen ("unmap" takes them off entirely)
     OFF = -30000
@@ -199,6 +232,8 @@ class App(tk.Tk):
                     p._size = (w, h)
         if key == "batch":
             self.pages["batch"].refresh_if_changed()  # update the list before it is shown, only if needed
+        elif key == "studio":
+            self.pages["studio"].refresh()
         page = self.pages[key]
         self._place(page)
         page.tkraise()
@@ -263,6 +298,9 @@ class App(tk.Tk):
     def _on_close(self):
         try:
             self.pages["create"].save_draft()  # never lose the reel you were working on
+            self.pages["settings"].close()
+            self.pages["prompt"].close_studio()
+            self.pages["studio"].close()
         finally:
             self.destroy()
 
@@ -270,6 +308,16 @@ class App(tk.Tk):
         row, ic, tx, badge = self.nav["downloads"]
         missing = not downloads.installed("ffmpeg")
         badge.configure(text="needed" if missing else "", fg=C["acc"] if missing else C["muted"])
+
+    def _watch_files(self):
+        """A .clcp file was double-clicked while this window is open."""
+        self.after(700, self._watch_files)
+        path = winopen.asked()
+        if path:
+            self.deiconify()
+            self.lift()
+            self.focus_force()
+            self.pages["studio"].open_file(path)
 
     def _offer_ffmpeg(self):
         if downloads.installed("ffmpeg"):
@@ -311,8 +359,10 @@ class App(tk.Tk):
     def on_settings_saved(self):
         eng = self.cfg.get("tts_engine", "edge")
         dot, v = self.sys_rows["voice"]
-        v.configure(text={"edge": "online", "piper": "offline", "sapi": "Windows"}.get(eng, eng))
-        dot.itemconfigure("d", fill=C["green"])
+        missing = eng == "piper" and not tts.piper_ready(self.cfg)
+        v.configure(text="online for now" if missing else  # Edge speaks until Piper is there
+                    {"edge": "online", "piper": "offline", "sapi": "Windows"}.get(eng, eng))
+        dot.itemconfigure("d", fill=C["amber"] if missing else C["green"])
         cp = self.pages.get("create") if hasattr(self, "pages") else None
         if cp:
             cp.changed()
@@ -328,9 +378,12 @@ class App(tk.Tk):
                               font=FM(9), highlightthickness=1, highlightbackground=C["line"])
         self.logbox.tag_configure("err", foreground=C["red"])
         self.logbox.tag_configure("ok", foreground=C["green"])
-        bar = tk.Frame(self.main, bg=C["card"], highlightthickness=1, highlightbackground=C["line"])
-        bar.pack(side="bottom", fill="x", padx=32, pady=(0, 16))
-        inner = tk.Frame(bar, bg=C["card"])
+        box = self._jobbar_frame = tk.Frame(self.main, bg=C["bg"])
+        box.pack(side="bottom", fill="x", padx=24, pady=(0, 10))
+        self._slim = tk.Frame(box, bg=C["bg"])  # shown while nothing is being made
+        label(self._slim, "Ready", muted=True, size=9).pack(side="left")
+        self._bar = tk.Frame(box, bg=C["card"], highlightthickness=1, highlightbackground=C["line"])
+        inner = tk.Frame(self._bar, bg=C["card"])
         inner.pack(fill="x", padx=14, pady=10)
         self.jb_icon = tk.Canvas(inner, width=34, height=34, bg=C["card"], highlightthickness=0)
         self.jb_icon.pack(side="left")
@@ -344,8 +397,9 @@ class App(tk.Tk):
         self.jb_time.place(relx=1.0, x=0, y=2, anchor="ne")
         self.jb_sub = label(txt, "", muted=True, size=9, bg=C["card"])
         self.jb_sub.pack(anchor="w")
-        self.log_btn = Btn(inner, "Log", self.toggle_log, small=True, kind="quiet")
-        self.log_btn.pack(side="right", padx=(6, 0))
+        self.log_btns = [Btn(p, "Log", self.toggle_log, small=True, kind="quiet") for p in (self._slim, inner)]
+        for b in self.log_btns:
+            b.pack(side="right", padx=(6, 0))
         self.stop_btn = Btn(inner, "Stop", self.stop, small=True, icon="stop")
         self.stop_btn.pack(side="right")
         self.jb_pct = tk.Label(inner, text="", bg=C["card"], fg=C["fg"], font=FM(14), width=5, anchor="e")
@@ -354,19 +408,14 @@ class App(tk.Tk):
         self.prog.pack(side="left", fill="x", expand=True, padx=(6, 0))
         self.prog.bind("<Configure>", lambda e: self._draw_prog())
         self.stop_btn.enable(False)
-        self._jobbar_frame = bar
         self._spin, self._spin_job, self._t0, self._fails, self._stage = 0, None, 0, 0, (-1, 0, 0)
         self._idle()
 
     def _idle(self):
-        self.jb_time.configure(text="")
         self.job_total = self.job_done = 0
         self.job_step = 0.0
-        self._icon("ok")
-        self.jb_title.configure(text="Ready", fg=C["fg"])
-        self.jb_sub.configure(text="Press Make to create a reel")
-        self.jb_pct.configure(text="")
-        self._draw_prog()
+        self._bar.pack_forget()
+        self._slim.pack(fill="x")
 
     def _icon(self, kind):
         c = self.jb_icon
@@ -376,7 +425,7 @@ class App(tk.Tk):
             c.create_arc(9, 9, 25, 25, start=self._spin, extent=100, style="arc", outline=C["fg"], width=2)
             c.create_oval(14, 14, 20, 20, fill=C["acc"], outline="")
         else:
-            col = {"ok": C["faint"], "done": C["green"], "fail": C["red"]}[kind]
+            col = {"done": C["green"], "fail": C["red"]}[kind]
             c.create_oval(13, 13, 21, 21, fill=col, outline="")
 
     def _frac(self):
@@ -423,11 +472,11 @@ class App(tk.Tk):
     def toggle_log(self):
         if self.logbox.winfo_manager():
             self.logbox.pack_forget()
-            self.log_btn.configure(text="Log")
         else:
-            self.logbox.pack(side="bottom", fill="x", padx=32, pady=(0, 8), before=self._jobbar_frame)
-            self.log_btn.configure(text="Hide log")
+            self.logbox.pack(side="bottom", fill="x", padx=24, pady=(0, 8), before=self._jobbar_frame)
             self.logbox.see("end")
+        for b in self.log_btns:
+            b.configure(text="Hide log" if self.logbox.winfo_manager() else "Log")
 
     def run_make(self, ids, on_done=None):
         n = len(ids)
@@ -448,6 +497,8 @@ class App(tk.Tk):
         self.jb_sub.configure(text="Starting…")
         self.jb_pct.configure(text="")
         self.stop_btn.enable(True)
+        self._slim.pack_forget()
+        self._bar.pack(fill="x")
         self._draw_prog()
         if not self._spin_job:
             self._tick()
@@ -660,13 +711,14 @@ class App(tk.Tk):
     # ================= helpers used by pages =================
     def thumb(self, path, w, h, cb):
         """Load a thumbnail in the background, then call cb(PhotoImage or None) on the UI thread."""
-        key = (path, w, h)
+        key = (path, w, h, bool(path) and os.path.exists(path) and os.path.getmtime(path))  # rendered again: a new picture
         if key in self._thumbs:
             cb(self._thumbs[key])
             return
 
         def work():
-            p = thumbs.get(path, w, h)
+            with self._thumb_slots:
+                p = thumbs.get(path, w, h)
             self.call(lambda: self._thumb_done(key, p, cb))
         threading.Thread(target=work, daemon=True).start()
 
@@ -721,7 +773,7 @@ class App(tk.Tk):
 def _log_error(*exc):
     import datetime
     import traceback
-    with open(os.path.join(paths.BASE, "error.log"), "a", encoding="utf-8") as f:
+    with open(os.path.join(paths.HOME, "error.log"), "a", encoding="utf-8") as f:
         f.write(f"\n--- {datetime.datetime.now():%Y-%m-%d %H:%M:%S} ---\n")
         f.write("".join(traceback.format_exception(*exc)))
 
@@ -742,7 +794,7 @@ def selftest():
     st = library.load_state()
     st.pop("selftest", None)
     library.save_state(st)
-    with open(os.path.join(paths.BASE, "selftest.log"), "w", encoding="utf-8") as f:
+    with open(os.path.join(paths.HOME, "selftest.log"), "w", encoding="utf-8") as f:
         f.write("\n".join(log + [result]) + "\n")
 
 
@@ -758,7 +810,13 @@ if __name__ == "__main__":
         except Exception:
             pass
     sys.excepthook = _log_error
+    clcp_file = winopen.argument(sys.argv)
+    winopen.leave_folder()
+    if winopen.hand_over(clcp_file):
+        sys.exit(0)
     app = App()
+    if clcp_file:
+        app.after(1000, lambda: app.pages["studio"].open_file(clcp_file))
     if sys.platform == "win32":
         try:  # dark window title bar (Windows 10 2004+ / 11)
             import ctypes

@@ -1,0 +1,153 @@
+{
+  "name": "@hyperframes/studio",
+  "version": "0.10.59",
+  "description": "",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/heygen-com/hyperframes",
+    "directory": "packages/studio"
+  },
+  "files": [
+    "src",
+    "!src/**/*.test.*",
+    "dist"
+  ],
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "browser": "./src/index.ts",
+      "bun": "./src/index.ts",
+      "import": "./src/index.ts",
+      "types": "./src/index.ts"
+    },
+    "./ui": {
+      "browser": "./src/ui.ts",
+      "bun": "./src/ui.ts",
+      "import": "./src/ui.ts",
+      "types": "./src/ui.ts"
+    },
+    "./player": {
+      "browser": "./src/playerEntry.ts",
+      "bun": "./src/playerEntry.ts",
+      "import": "./src/playerEntry.ts",
+      "types": "./src/playerEntry.ts"
+    },
+    "./timeline-model": {
+      "browser": "./src/timelineModel.ts",
+      "bun": "./src/timelineModel.ts",
+      "import": "./src/timelineModel.ts",
+      "types": "./src/timelineModel.ts"
+    },
+    "./captions-model": {
+      "bun": "./src/captionsModel.ts",
+      "import": "./src/captionsModel.ts",
+      "types": "./src/captionsModel.ts"
+    },
+    "./keys": {
+      "bun": "./src/keys.ts",
+      "import": "./src/keys.ts",
+      "types": "./src/keys.ts"
+    },
+    "./tailwind-preset": {
+      "bun": "./src/styles/tailwind-preset.ts",
+      "import": "./src/styles/tailwind-preset.ts",
+      "types": "./src/styles/tailwind-preset.ts"
+    },
+    "./theme.css": "./src/styles/theme.css",
+    "./components.css": "./src/styles/components.css",
+    "./aurora-pill.css": "./src/styles/aurora-pill.css",
+    "./styles.css": "./src/styles/studio.css",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "import": "./dist/index.js",
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./ui": {
+        "import": "./dist/ui.js",
+        "types": "./dist/ui.d.ts",
+        "default": "./dist/ui.js"
+      },
+      "./player": {
+        "import": "./dist/player.js",
+        "types": "./dist/player.d.ts",
+        "default": "./dist/player.js"
+      },
+      "./timeline-model": {
+        "import": "./dist/timeline-model.js",
+        "types": "./dist/timeline-model.d.ts",
+        "default": "./dist/timeline-model.js"
+      },
+      "./captions-model": {
+        "import": "./dist/captions-model.js",
+        "types": "./dist/captions-model.d.ts",
+        "default": "./dist/captions-model.js"
+      },
+      "./keys": {
+        "import": "./dist/keys.js",
+        "types": "./dist/keys.d.ts",
+        "default": "./dist/keys.js"
+      },
+      "./tailwind-preset": {
+        "import": "./dist/styles/tailwind-preset.js",
+        "types": "./dist/styles/tailwind-preset.d.ts",
+        "default": "./dist/styles/tailwind-preset.js"
+      },
+      "./theme.css": "./src/styles/theme.css",
+      "./components.css": "./src/styles/components.css",
+      "./aurora-pill.css": "./src/styles/aurora-pill.css",
+      "./styles.css": "./dist/styles.css",
+      "./package.json": "./package.json"
+    },
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts"
+  },
+  "scripts": {
+    "build": "vite build --config vite.clipcrop.config.mjs"
+  },
+  "dependencies": {
+    "@base-ui/react": "1.7.0",
+    "@codemirror/autocomplete": "^6.20.1",
+    "@codemirror/commands": "^6.10.3",
+    "@codemirror/lang-css": "^6.3.1",
+    "@codemirror/lang-html": "^6.4.9",
+    "@codemirror/lang-javascript": "^6.2.2",
+    "@codemirror/lang-markdown": "^6.3.4",
+    "@codemirror/language": "^6.12.2",
+    "@codemirror/search": "^6.6.0",
+    "@codemirror/state": "^6.6.0",
+    "@codemirror/view": "6.40.0",
+    "@hyperframes/core": "workspace:*",
+    "@hyperframes/parsers": "workspace:*",
+    "@hyperframes/player": "workspace:*",
+    "@hyperframes/sdk": "workspace:*",
+    "@hyperframes/studio-server": "workspace:*",
+    "@lezer/highlight": "^1.2.3",
+    "@mcp-b/global": "^6.1.0",
+    "@phosphor-icons/react": "^2.1.10",
+    "@tanstack/react-virtual": "^3.14.13",
+    "acorn": "^8.17.0",
+    "cn": "0.2.4",
+    "dockview-react": "8.3.1",
+    "gsap": "^3.13.0",
+    "mediabunny": "^1.66.0"
+  },
+  "peerDependencies": {
+    "react": "19",
+    "react-dom": "19",
+    "zustand": "^4.0.0 || ^5.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@vitejs/plugin-react": "^4.0.0",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^5.0.0",
+    "vite": "^6.4.6"
+  }
+}

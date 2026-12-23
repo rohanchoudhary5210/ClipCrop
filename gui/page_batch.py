@@ -3,7 +3,7 @@ import os
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from core import library, paths, pipeline, presets
+from core import library, paths, pipeline, presets, uploader
 from .common import BG_MODES, GROUPS, SIZES, BgFiles, MusicField, to_style, values_from
 from .widgets import (C, F, STATUS, TEMPLATE_MANY_TEXT, Btn, Card, ColorField, PhonePreview,
                       Placeholder, ScrollFrame, Seg, Slider, Toggle, label, text_box)
@@ -226,7 +226,7 @@ class BatchPage(tk.Frame):
         def row(group, text, widget_fn):
             nonlocal r
             Toggle(g, self.on[group], lambda: self._dim()).grid(row=r, column=0, sticky="w", pady=5)
-            lb = label(g, text, size=10, width=11)
+            lb = label(g, text, size=10, width=12)
             lb.grid(row=r, column=1, sticky="w", padx=(8, 6))
             w = widget_fn(g)
             w.grid(row=r, column=2, sticky="ew", pady=5, padx=(0, 10))
@@ -540,8 +540,29 @@ class BatchPage(tk.Frame):
         self.app.run_make(ids)
 
     def upload(self):
-        ids = self.sel() or pipeline.made_ids()
+        self.app.pages["settings"].close()  # a mode he changed a moment ago counts too
+        ids, up = self.sel() or pipeline.made_ids(), self.app.cfg["upload"]
+        todo = uploader.ready(ids, library.load_state())
+        if up["mode"] != "manual" and todo:
+            if not self._sure(todo, up):
+                return
+            ids = todo  # exactly what he said yes to
         self.app.run_job("Uploading…", pipeline.upload_many, ids, self.app.log)
+
+    def _sure(self, ids, up):
+        """Posting can't be taken back quietly: name the reels and ask first."""
+        hooks = {s["id"]: s["hook"] for s in library.load_scripts()}
+        n = f"{len(ids)} reel{'s' if len(ids) > 1 else ''}"
+        now = up["mode"] == "publish_now"
+        text = (f"Are you sure? This posts {n} on your Facebook Page now, for everyone to see." if now else
+                f"Are you sure? This schedules {n} on your Facebook Page. They go online by themselves at your post times "
+                f"({', '.join(up['post_times'])}).")
+        if not self.sel():
+            text += "\n\nYou didn't select any, so this is every reel that is made."
+        text += "\n\n" + "\n".join(f"•  {hooks.get(i, i)}" for i in ids[:8])
+        if len(ids) > 8:
+            text += f"\n… and {len(ids) - 8} more"
+        return messagebox.askyesno("ClipCrop", text, icon="warning", default="no")
 
     def delete(self):
         ids = self.sel()

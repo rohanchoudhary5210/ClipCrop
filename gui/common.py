@@ -12,17 +12,7 @@ BG_MODES = [("files", "My files"), ("pexels", "Stock"), ("mixed", "Mixed"), ("co
 SIZES = ["60", "70", "80", "90", "100", "110", "120"]
 
 
-def rel(p):
-    """Store paths inside the bot folder as relative (portable), others as absolute."""
-    try:
-        r = os.path.relpath(p, paths.BASE)
-        return p if r.startswith("..") else r.replace("\\", "/")
-    except ValueError:
-        return p
-
-
-def absp(p):
-    return p if not p or os.path.isabs(p) else os.path.join(paths.BASE, p)
+rel, absp = paths.rel, paths.full
 
 
 def rate_to_int(r):
@@ -34,6 +24,7 @@ def rate_to_int(r):
 
 def values_from(cfg):
     """Form values from a (merged) config dict."""
+    cfg = style.effective({}, cfg)  # the voice that will really speak
     return {
         "voice": voice_label(cfg.get("tts_engine", "edge"),
                              (cfg.get("voice") if str(cfg.get("voice", "")).endswith(".onnx") else

@@ -1,11 +1,11 @@
 secrets.yaml
 .venv/
-data/
-tools/
-output/
-releases/
-build/
-dist/
+/data/
+/tools/
+/output/
+/releases/
+/build/
+/dist/
 *.spec
 __pycache__/
 error.log
@@ -13,4 +13,7 @@ autorun.log
 selftest.log
 .superpowers/
 .pytest_cache/
-inbox/
+/inbox/
+/studio/
+node_modules/
+.claude/settings.local.json

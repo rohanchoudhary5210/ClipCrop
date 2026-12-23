@@ -34,6 +34,7 @@ DEFAULTS = {
     "encoder": "auto",               # auto | libx264 | h264_nvenc
     "quality": "best",               # standard | high | best
     "fps": 30,
+    "ai": {"agent": "", "model": "", "effort": ""},  # the last choice; "" = the AI tool's own setting
     "upload": {
         "mode": "manual",            # schedule | publish_now | manual
         "post_times": ["13:00", "19:30"],
@@ -48,6 +49,7 @@ SECRET_DEFAULTS = {
     "pexels_api_key": "",
     "fb_page_id": "",
     "fb_page_token": "",
+    "clcp_password": "",  # new .clcp files open only with this
 }
 
 

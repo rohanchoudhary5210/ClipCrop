@@ -1,0 +1,29 @@
+<!-- Copy into compositions/sceneNN.html: change every scene02 to your scene, both data-duration and D. Copy three.module.js
+     and three.core.js from tools\motionmaxxing\runtime\hero3d\vendor\ into the project's assets\. Keep buildReady: the
+     render waits for it. Everything that moves is computed from state.t inside draw(). -->
+<template id="scene02-template">
+  <div data-composition-id="scene02" data-width="1080" data-height="1920" data-duration="2">
+    <canvas class="gl" width="1080" height="1920"></canvas>
+    <style>[data-composition-id="scene02"] .gl { position:absolute; inset:0; width:100%; height:100%; }</style>
+    <script>
+      (function () {
+        const canvas = document.querySelector('[data-composition-id="scene02"] .gl'), state = { t: 0 }, D = 2;
+        let draw = () => {};
+        const tl = gsap.timeline({ paused: true });
+        tl.to(state, { t: D, duration: D, ease: "none", onUpdate: () => draw() }, 0);
+        window.__timelines = window.__timelines || {}; window.__timelines["scene02"] = tl;
+        window.__hf = window.__hf || {}; window.__hf.buildReady = window.__hf.buildReady || {};
+        window.__hf.buildReady["scene02"] = import(new URL("assets/three.module.js", document.baseURI).href).then((THREE) => {
+          const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+          renderer.setSize(1080, 1920, false);
+          const scene = new THREE.Scene(); scene.background = new THREE.Color("#0b2545");
+          const camera = new THREE.PerspectiveCamera(35, 1080 / 1920, 0.1, 100); camera.position.set(0, 0, 9);
+          const box = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshStandardMaterial({ color: "#ffb703", roughness: 0.35 }));
+          const key = new THREE.DirectionalLight("#fff", 3); key.position.set(3, 4, 5); scene.add(box, key, new THREE.AmbientLight("#8ecae6", 1));
+          draw = () => { box.rotation.set(state.t * 0.8, state.t * 1.6, 0); renderer.render(scene, camera); };
+          draw();
+        });
+      })();
+    </script>
+  </div>
+</template>

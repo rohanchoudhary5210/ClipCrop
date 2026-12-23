@@ -1,6 +1,7 @@
 """Facebook Page Reels upload via the Graph API (publish now or schedule)."""
 import datetime
 import os
+import re
 
 import requests
 
@@ -11,6 +12,14 @@ def _tz(offset):
     sign = -1 if offset.startswith("-") else 1
     h, m = offset.lstrip("+-").split(":")
     return datetime.timezone(sign * datetime.timedelta(hours=int(h), minutes=int(m)))
+
+
+def check_times(times, offset):
+    """ValueError when these posting times or this timezone could not be used."""
+    if not times or not all(re.fullmatch(r"([01]?\d|2[0-3]):[0-5]\d", t) for t in times):
+        raise ValueError("post times must look like 13:00, 19:30")
+    if not re.fullmatch(r"[+-]?(0?\d|1[0-4]):[0-5]\d", offset):
+        raise ValueError("the timezone must look like +05:30")
 
 
 def next_slots(n, cfg, taken):
@@ -35,7 +44,8 @@ def next_slots(n, cfg, taken):
 def test_connection(secrets, cfg):
     v = cfg["upload"].get("graph_version", "v21.0")
     r = requests.get(f"https://graph.facebook.com/{v}/{secrets['fb_page_id']}",
-                     params={"fields": "name", "access_token": secrets["fb_page_token"]}, timeout=30)
+                     params={"fields": "name"}, timeout=30,  # the token in the address would show in error messages
+                     headers={"Authorization": f"Bearer {secrets['fb_page_token'].strip()}"})
     if r.status_code != 200:
         raise RuntimeError(r.json().get("error", {}).get("message", r.text))
     return r.json().get("name")
@@ -75,6 +85,11 @@ def upload_reel(path, caption, secrets, cfg, when=None, log=print):
     return vid
 
 
+def ready(ids, state):
+    """Those of ids that can go to Facebook: made, not uploaded yet, and the video is still there."""
+    return [i for i in ids if state.get(i, {}).get("status") == "made" and os.path.exists(state[i].get("video", ""))]
+
+
 def upload_pending(ids, cfg, secrets, log=print):
     """Upload/schedule every 'made' reel in ids."""
     mode = cfg["upload"].get("mode", "schedule")
@@ -82,7 +97,7 @@ def upload_pending(ids, cfg, secrets, log=print):
         log("Upload mode is 'manual': reels are in the output folder - schedule them in Meta Business Suite.")
         return
     state = library.load_state()
-    todo = [i for i in ids if state.get(i, {}).get("status") == "made" and os.path.exists(state[i].get("video", ""))]
+    todo = ready(ids, state)
     if not todo:
         log("Nothing to upload (make reels first).")
         return

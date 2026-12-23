@@ -180,8 +180,12 @@ def load_audio(path: str) -> Any:
     return np.frombuffer(r.stdout, np.int16).astype(np.float32) / 32768.0
 
 
+# Without this the engine leaves umms out and hides their time in the next word, so they could not be cut.
+_WRITE_UMMS = "Umm, uh, hmm, उम्म, अं."
+
+
 def _run(model: Any, audio: Any) -> list[Word]:
-    segments, _ = model.transcribe(audio, word_timestamps=True, vad_filter=True)
+    segments, _ = model.transcribe(audio, word_timestamps=True, vad_filter=True, hotwords=_WRITE_UMMS)
     return [Word(w.word.strip(), round(float(w.start), 3), round(float(w.end), 3))
             for segment in segments for w in (segment.words or []) if w.word.strip()]
 

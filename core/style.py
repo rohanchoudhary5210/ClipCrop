@@ -9,20 +9,23 @@ Style keys (all optional):
   backgrounds  - list of video/image paths, one per part (hook, lines..., ending); "" = default background
   bg_starts    - per part: where its clip starts, in seconds
   zooms        - per part: "in", "out" or "off" (missing = alternate in/out)
+  voices       - per part: the Edge voice that says it, when several people talk ("" = voice)
+  pitches      - per part: how much higher or lower than normal that voice is, in Hz, e.g. 15 or -20
+  say          - per part: the line as the voice should read it, e.g. in Devanagari, with as many words ("" = as written)
 """
 import copy
 import os
 import re
 
-from . import paths
+from . import paths, tts
 
 STYLE_KEYS = ["font", "caption_size", "caption_color", "highlight_color", "caption_y",
               "caption_words_per_chunk", "caption_uppercase", "show_hook_text",
               "tts_engine", "voice", "voice_rate", "music", "music_volume",
               "visual_source", "backgrounds", "bg_starts", "zooms",
-              "zoom_amts", "pauses", "rates", "cap_hide", "cap_ys", "caption_outline", "caption_box",
+              "zoom_amts", "pauses", "rates", "voices", "pitches", "say", "cap_hide", "cap_ys", "caption_outline", "caption_box",
               "show_watermark", "fits", "clip_fit",
-              "mode", "recording", "facecam", "facecam_offset", "layout", "raw_takes"]
+              "mode", "recording", "facecam", "facecam_offset", "layout", "raw_takes", "raw_heard", "raw_tidy", "face"]
 
 POSITIONS = {"Top": 620, "Middle": 960, "Bottom": 1300}
 
@@ -46,7 +49,7 @@ def effective(script, cfg, log=None):
         c["voice"] = cfg.get("voice", "en-US-GuyNeural")
     if is_hindi(script):
         hi_model = cfg.get("piper_model_hi") or ""
-        hi_path = hi_model if os.path.isabs(hi_model) else os.path.join(paths.BASE, hi_model)
+        hi_path = paths.full(hi_model)
         if c.get("tts_engine") == "piper" and hi_model and os.path.exists(hi_path):
             if "hi_IN" not in os.path.basename(str(c.get("piper_model", ""))):
                 c["piper_model"] = hi_model  # offline Hindi voice
@@ -55,6 +58,13 @@ def effective(script, cfg, log=None):
                 log(f"  Hindi script: switching voice {c.get('tts_engine')} -> edge (download an offline Hindi "
                     "voice on the Downloads page to stay offline)")
             c["tts_engine"] = "edge"
+    if c.get("tts_engine") == "piper" and not tts.piper_ready(c):
+        if log:
+            log("  the offline voice (Piper) isn't installed: using the online Edge voice (see the Downloads page)")
+        c["tts_engine"] = "edge"
+        if str(c.get("voice", "")).endswith(".onnx"):
+            c["voice"] = "en-US-GuyNeural"
+    if is_hindi(script):
         if c.get("tts_engine") == "edge" and not str(c.get("voice", "")).startswith("hi-"):
             c["voice"] = cfg.get("voice_hi") or "hi-IN-MadhurNeural"
         if "font" not in st:
