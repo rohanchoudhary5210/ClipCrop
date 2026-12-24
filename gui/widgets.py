@@ -85,9 +85,9 @@ ICONS = {"video": "", "list": "", "edit": "", "download": "", "setti
          "open": "", "copy": "", "delete": "", "refresh": "", "upload": "",
          "paste": "", "check": "", "color": "", "font": "", "mic": "",
          "music": "", "picture": "", "globe": "", "down": "", "up": "",
-         "back": "", "next": "", "clear": "", "save": "", "file": "",
+         "back": "", "next": "", "clear": "", "movie": "\ue8b2", "save": "", "file": "",
          "code": "", "volume": "", "link": "", "warn": "", "laptop": "",
-         "info": "", "search": "", "close": "", "more": "", "reset": ""}
+         "cut": "\ue8c6", "info": "", "search": "", "close": "", "more": "", "reset": ""}
 
 
 def icon_label(parent, name, size=12, fg=None, bg=None, **kw):
@@ -108,6 +108,10 @@ EDGE_VOICES = [
     ("en-IN-NeerjaNeural", "Neerja · English (India) · female"),
     ("hi-IN-MadhurNeural", "Madhur · Hindi · male"),
     ("hi-IN-SwaraNeural", "Swara · Hindi · female"),
+    ("en-US-BrianMultilingualNeural", "Brian · Hindi + English · male"),
+    ("en-US-AndrewMultilingualNeural", "Andrew · Hindi + English · male"),
+    ("en-US-AvaMultilingualNeural", "Ava · Hindi + English · female"),
+    ("en-US-EmmaMultilingualNeural", "Emma · Hindi + English · female"),
 ]
 
 
@@ -628,3 +632,50 @@ class PhonePreview(tk.Canvas):
                              outline="", stipple="gray50")
             self.create_polygon(o + W / 2 - 7, o + H / 2 - 11, o + W / 2 - 7, o + H / 2 + 11, o + W / 2 + 12,
                                 o + H / 2, fill="white")
+
+
+class Covers(ScrollFrame):
+    """Videos as covers, as many in a row as fit."""
+    W, H, GAP = 160, 284, 16
+
+    def __init__(self, parent, app):
+        super().__init__(parent)
+        self.app, self.tiles = app, []
+        self.bind("<Configure>", lambda e: self._arrange())
+
+    def fill(self, items, empty):
+        """items: (video, title, the small line below it, what a click does[, what its delete button does]).
+        empty: said when there are none."""
+        for w in self.inner.winfo_children():
+            w.destroy()
+        if not items:
+            label(self.inner, empty, muted=True).pack(anchor="w", pady=20)
+        self.tiles = [self._tile(*i) for i in items]
+        self._arrange()
+
+    def _arrange(self):
+        n = max((self.winfo_width() - 16 + self.GAP) // (self.W + 4 + self.GAP), 1)  # 16: the scrollbar, 4: a cover's border
+        for i, tile in enumerate(self.tiles):
+            tile.grid(row=i // n, column=i % n, sticky="n", padx=(0, self.GAP), pady=(0, 20))
+
+    def _tile(self, video, title, note, click, delete=None):
+        tile = tk.Frame(self.inner, bg=C["bg"], cursor="hand2")
+        cover = tk.Canvas(tile, width=self.W, height=self.H, bg=C["card"], highlightthickness=2, highlightbackground=C["line"])
+        if not os.path.exists(video):
+            cover.create_text(self.W // 2, self.H // 2, text="No video yet", fill=C["muted"], font=F(9))
+        self.app.thumb(video, self.W, self.H, lambda img: img and cover.winfo_exists() and
+                       cover.create_image(2, 2, image=img, anchor="nw"))
+        name = label(tile, title if len(title) < 47 else title[:45] + "…", wraplength=self.W)
+        foot = tk.Frame(tile, bg=C["bg"])
+        small = label(foot, note, muted=True, size=9)
+        small.pack(side="left")
+        if delete:
+            tile.delete_btn = Btn(foot, "", delete, kind="quiet", small=True, icon="delete")
+            tile.delete_btn.pack(side="right")
+        for w, gap in zip((cover, name, foot), ((0, 6), 0, 0)):
+            w.pack(anchor="w", fill="x", pady=gap)
+        for w in (tile, cover, name, foot, small):
+            w.bind("<Button-1>", lambda e: click())
+            w.bind("<Enter>", lambda e: cover.configure(highlightbackground=C["muted"]))
+            w.bind("<Leave>", lambda e: cover.configure(highlightbackground=C["line"]))
+        return tile

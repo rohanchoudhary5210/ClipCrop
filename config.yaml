@@ -26,9 +26,10 @@ encoder: auto
 quality: best
 fps: 30
 ai:
-  agent: agy
-  model: gemini-helium
-  effort: xhigh
+  agent: claude
+  model: opus
+  effort: medium
+ai_voice: tools/piper/hi_IN-pratham-medium.onnx
 upload:
   mode: manual
   post_times:
@@ -42,8 +43,5 @@ folders:
   clips: ''
   fonts: ''
 coded_reel:
-  project: C:\Users\orcas\.gemini\antigravity\brain\d78b3b81-9fa4-4724-881f-3e56b5fc8a8f\scratch\hf_reel_v2
-  hyperframes: C:\Users\orcas\.gemini\antigravity\brain\d78b3b81-9fa4-4724-881f-3e56b5fc8a8f\scratch\hf_tool\node_modules\.bin\hyperframes.cmd
-  output: C:\Users\orcas\.gemini\antigravity\brain\d78b3b81-9fa4-4724-881f-3e56b5fc8a8f\scratch\hf_reel_v2\renders\edited_reel.mp4
   gpu: true
 tutorial_seen: true

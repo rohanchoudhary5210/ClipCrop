@@ -566,7 +566,8 @@ class BatchPage(tk.Frame):
 
     def delete(self):
         ids = self.sel()
-        if ids and messagebox.askyesno("ClipCrop", f"Delete {len(ids)} script(s) from the list?\n"
-                                                  "(Videos already in the output folder are kept.)"):
-            library.delete_many(ids)
+        if ids and messagebox.askyesno("ClipCrop", f"Delete {len(ids)} script(s) from the list?\n\nStudio reels among them leave "
+                                                  "the Studio too: their folders go to the Recycle Bin.\n"
+                                                  "Videos already in the output folder are kept."):
+            self.app.pages["studio"].remove(ids)
             self.refresh()

@@ -4,9 +4,12 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, ttk
 
-from core import ai_agent, config
+from core import ai_agent, config, downloads, library, paths, style, tts
 
-from .widgets import C, TEMPLATE_MANY_TEXT, Btn, Card, ScrollFrame, Seg, label, text_box
+from .widgets import C, EDGE_VOICES, TEMPLATE_MANY_TEXT, Btn, Card, ScrollFrame, Seg, label, text_box
+
+# online: only voices that read Hindi, Hinglish and English, the others send no sound for Devanagari. fill_voices adds the offline ones
+AI_VOICES = {"": "AI chooses", **{v: name for v, name in EDGE_VOICES if style.speaks_hindi(v)}}
 
 MODES = {  # what the card says, and what it asks the AI to begin with
     "ai": ("The AI writes the scripts and makes the videos by itself (it follows AGENTS.md). "
@@ -17,7 +20,9 @@ MODES = {  # what the card says, and what it asks the AI to begin with
 
 
 def build_prompt(niche, count, language, tone):
-    lang_note = " Write the spoken text in Devanagari script." if language.lower() == "hindi" else ""
+    lang_note = {"hindi": " Write the spoken text in Devanagari script.",
+                 "hinglish": ' Write it in Roman letters, and add to every script: "style":{"tts_engine":"edge",'
+                             '"voice":"hi-IN-MadhurNeural","voice_rate":"+15%"}.'}.get(language.lower(), "")
     return (f"Write {count} Instagram/Facebook reel scripts about: {niche}.\n"
             f"Language: {language}. Tone: {tone}.{lang_note}\n"
             "Each script: 20-35 seconds of speech (60-90 words), a strong scroll-stopping hook as the first line, "
@@ -87,9 +92,22 @@ class PromptPage(tk.Frame):
         """Type a request, pick Claude Code or Antigravity: it writes the scripts and makes the reels by itself."""
         k = Card(self, "Make reels with AI")
         self.mode = tk.StringVar(value="ai")
-        self.mode_switch = Seg(k.body, [("ai", "AI voice"), ("me", "My face and voice")], self.mode,
+        top = tk.Frame(k.body, bg=C["card"])
+        top.pack(fill="x", pady=(0, 8))
+        self.mode_switch = Seg(top, [("ai", "AI voice"), ("me", "My face and voice")], self.mode,
                                lambda: self.set_mode(self.mode.get()))
-        self.mode_switch.pack(anchor="w", pady=(0, 8))
+        self.mode_switch.pack(side="left")
+        self.voice_row = tk.Frame(top, bg=C["card"])
+        self.voice_row.pack(side="left", padx=(16, 0))
+        label(self.voice_row, "Voice").pack(side="left", padx=(0, 8))
+        self.voice = tk.StringVar()
+        self.voice_box = ttk.Combobox(self.voice_row, textvariable=self.voice, state="readonly", width=29, postcommand=self.fill_voices)
+        self.fill_voices()
+        self.voice_box.pack(side="left", padx=(0, 8))
+        self.voice_box.bind("<<ComboboxSelected>>", self._voice_picked)
+        self.hear_btn = Btn(self.voice_row, "Listen", self.hear, small=True, icon="volume")
+        self.hear_btn.pack(side="left")
+        self._hearing = False
         self.about = label(k.body, MODES["ai"][0], muted=True, size=9)
         self.about.pack(anchor="w")
         row = tk.Frame(k.body, bg=C["card"])
@@ -146,6 +164,50 @@ class PromptPage(tk.Frame):
         self._proc, self._session = None, None
         return k
 
+    # ---- the voice of the AI's reels ----
+    def fill_voices(self):
+        """The list, with every voice downloaded by now. A picked one that was deleted is "AI chooses" again."""
+        self.voices = AI_VOICES | {f"tools/piper/{name}.onnx": f"{disp} · {desc} · offline"
+                                   for name, disp, desc in downloads.installed_voices()}
+        self.voice_box.configure(values=list(self.voices.values()))
+        self.voice.set(self.voices.get(self.app.cfg.get("ai_voice"), AI_VOICES[""]))
+
+    def picked_voice(self):
+        """The voice for the next reel. "" = the AI chooses, or Rohan speaks himself."""
+        return "" if self.mode.get() == "me" else next(v for v, name in self.voices.items() if name == self.voice.get())
+
+    def _voice_picked(self, _):
+        self.app.cfg["ai_voice"] = self.picked_voice()
+        config.save_config(self.app.cfg)
+
+    def hear(self):
+        """Play a sample of the picked voice, as fast as the AI's reels: in Hindi, if it speaks that."""
+        if self._hearing:
+            return
+        self._hearing = True
+        self.hear_btn.configure(text="Making it…")
+        voice = self.picked_voice() or self.app.cfg["voice_hi"]
+        text = tts.HINDI_SAMPLE if style.speaks_hindi(voice) else tts.ENGLISH_SAMPLE
+        cfg = style.effective({"hook": text, "style": dict(library.voice_style(voice), voice_rate="+15%")}, self.app.cfg)
+
+        def done(wav, error):
+            self._hearing = False
+            self.hear_btn.configure(text="Listen")
+            if wav:
+                self.app.open_path(wav)
+            else:
+                self.app.toast(f"Couldn't make the sample: {error[:120]}")
+
+        def work():
+            wav, error = None, ""
+            try:
+                wav = tts.test_voice(cfg, paths.HOME, os.path.join(paths.WORK, "voice_test"), text)
+            except Exception as e:  # e.g. no internet
+                error = str(e) or type(e).__name__
+            self.app.call(lambda: done(wav, error))
+
+        threading.Thread(target=work, daemon=True).start()
+
     # ---- which AI, model and effort ----
     def set_ai(self, agent, model="", effort=""):
         """Picked here or in the Studio: remembered for every reel after this."""
@@ -191,6 +253,7 @@ class PromptPage(tk.Frame):
         self.request.set(self._requests[mode])
         self.about.configure(text=MODES[mode][0])
         if mode == "me":
+            self.voice_row.pack_forget()
             self.coded_box.pack_forget()
             self.studio_box.pack_forget()
             self.rec_btn.pack(side="left", padx=(0, 8), before=self.request_box)
@@ -198,6 +261,7 @@ class PromptPage(tk.Frame):
         else:
             self.rec_btn.pack_forget()
             self.tidy_box.pack_forget()
+            self.voice_row.pack(side="left", padx=(16, 0))
             self.coded_box.pack(side="left", padx=(0, 8), before=self.go)
             self.studio_box.pack(side="left", before=self.live_box)
         self._studio_switch()
@@ -276,7 +340,8 @@ class PromptPage(tk.Frame):
         agent, model, effort = self.ai
         session = Session(agent, req if self.sound.get() else sounds.without(req), self.live.get(),
                           fast=self.speed.get() == "Fast", captions=self.captions.get(),
-                          recording=self.recording if self.mode.get() == "me" else None, model=model, effort=effort, tidy=self.tidy.get())
+                          recording=self.recording if self.mode.get() == "me" else None, model=model, effort=effort, tidy=self.tidy.get(),
+                          voice=self.picked_voice())
         if self.mode.get() == "me":
             self._set_recording(None)  # one recording, one reel
         self._session = session
@@ -307,7 +372,7 @@ class PromptPage(tk.Frame):
             if not self.recording:
                 return
         agent, model, effort = self.ai
-        coded = self.coded.get()
+        coded, voice = self.coded.get(), self.picked_voice()
         self.agent_log.delete("1.0", "end")
         self._agent_say(f"{ai_agent.NAMES[agent]} is working on: {req}  (this can take several minutes)")
         self.go.configure(text="Stop")
@@ -323,7 +388,8 @@ class PromptPage(tk.Frame):
 
         def work():
             try:
-                ok = ai_agent.run(agent, req, coded, say, keep, model=model, effort=effort)
+                ok = ai_agent.run(agent, req, coded, say, keep, model=model, effort=effort,
+                                  env={library.VOICE_ENV: voice} if voice else None)
             except Exception as e:  # e.g. the agent couldn't start
                 say(f"Couldn't run {ai_agent.NAMES[agent]}: {e}")
                 ok = False
@@ -392,6 +458,21 @@ Open this ClipCrop folder in Antigravity or Claude Code and ask, for example:
 The agent reads AGENTS.md in this folder: it writes the scripts with whatever writing skills it has, saves them in
 inbox\\, imports them and makes the videos. They appear on the Batch page, and the videos in output\\."""),
 
+    ("Edit footage  (your own clips, edited by the AI)", """\
+1.  Pick a template. The blocks show its rhythm: how long each shot is.
+2.  Add your videos and photos, or a whole folder. Pick the music, or let the AI choose.
+3.  Write in a few words what it is about (places, people, days). The AI doesn't invent names: what you don't write, it leaves out.
+4.  Edit my video. ClipCrop looks at every clip, the AI plans the edit, and the video lands in output\\ and on the Videos page.
+  •  Not happy? Choose the video in the list on the left of the button, write what should change ("start with the sunset",
+     "slower", "other music") and press Change it with AI. Only the shots that change are made again.
+  •  Study a style: choose a video you like and say what to study in it (nothing chosen = everything). The AI measures its cuts,
+     rhythm and colours and keeps them as a template. It takes the style, not the clips. Give it a video file; a link doesn't work.
+  •  View or edit (or a double click on a template) shows what the picked template tells the AI. Your own you can change or delete;
+     a change to one that came with ClipCrop is kept as your own copy.
+  •  Slow motion looks best in clips filmed at 60 or 120 pictures a second.
+  •  Your clips are never changed, and they stay on this PC. Small pictures of them go to the AI you picked.
+Your own templates are in data\\templates\\."""),
+
     ("Studio reels  (watch the AI build it, edit it yourself)", """\
 On the Write scripts page, in "Make reels with AI", tick Studio reel. The AI builds a HyperFrames project for each reel
 (one scene per script part) and ClipCrop renders it into output\\ when the AI is done.
@@ -417,10 +498,17 @@ On the Write scripts page, in "Make reels with AI", tick Studio reel. The AI bui
   •  Best or Fast: Fast thinks less, draws simpler and checks its work once or twice.
   •  Music and sounds: the AI picks a track that fits and puts sounds on the big moments. Your own files in
      music\\ and sounds\\ come first.
-  •  The Studio page (left menu) lists every Studio reel: open one to change it later.
+  •  The Studio page (left menu) lists every Studio reel: open one to change it later. The bin under a reel deletes it,
+     as Delete on the Batch page does: its folder goes to the Recycle Bin, the finished video stays.
   •  Undo AI change: takes back what the AI did for your last sentence. Press it again to bring that back.
   •  Finish renders the reel again after your edits. The old video stays until the new one is ready.
   •  Never press HyperFrames' Share button: it puts the video online."""),
+
+    ("Videos", """\
+The Videos page (left menu) lists every finished video, the newest first. Click one to watch it inside ClipCrop.
+  •  Open a video plays any other video from this PC. MP4, MOV, MKV and WebM play; for a kind that doesn't, use Show in folder.
+  •  Edit this reel opens it in the Studio or on the New reel page. For a video from somebody else, keep the .clcp file
+     they sent next to it."""),
 
     ("Reel files  (.clcp)", """\
 Every finished video gets a .clcp file next to it: the whole reel, to edit it again. Keep it as a backup, or send it to
@@ -443,6 +531,7 @@ and for your own recording: mode, recording, layout, facecam, facecam_offset."""
 Scripts in Devanagari automatically get the Hindi voice and Hindi font (Settings → Voice).
 Hinglish in Roman letters ("ye kaam karta hai") does NOT switch on its own: the English voice will mangle it.
 Set a Hindi voice for it in Look → Voice, or add  "style": {"tts_engine": "edge", "voice": "hi-IN-MadhurNeural"}.
+To sound natural, also add  "say": [...]  to the style: every part again in Devanagari, with as many words.
 Offline Hindi voices are on the Downloads page."""),
 
     ("Folders  (move them in Settings → Folders)", """\

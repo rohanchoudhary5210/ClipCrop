@@ -12,6 +12,7 @@ Style keys (all optional):
   voices       - per part: the Edge voice that says it, when several people talk ("" = voice)
   pitches      - per part: how much higher or lower than normal that voice is, in Hz, e.g. 15 or -20
   say          - per part: the line as the voice should read it, e.g. in Devanagari, with as many words ("" = as written)
+  tight        - false: keep the second of silence the Edge voice leaves after each line
 """
 import copy
 import os
@@ -23,7 +24,7 @@ STYLE_KEYS = ["font", "caption_size", "caption_color", "highlight_color", "capti
               "caption_words_per_chunk", "caption_uppercase", "show_hook_text",
               "tts_engine", "voice", "voice_rate", "music", "music_volume",
               "visual_source", "backgrounds", "bg_starts", "zooms",
-              "zoom_amts", "pauses", "rates", "voices", "pitches", "say", "cap_hide", "cap_ys", "caption_outline", "caption_box",
+              "zoom_amts", "pauses", "rates", "voices", "pitches", "say", "tight", "cap_hide", "cap_ys", "caption_outline", "caption_box",
               "show_watermark", "fits", "clip_fit",
               "mode", "recording", "facecam", "facecam_offset", "layout", "raw_takes", "raw_heard", "raw_tidy", "face"]
 
@@ -37,6 +38,11 @@ def is_hindi(script):
     return len(_DEVANAGARI.findall(text)) > 5
 
 
+def speaks_hindi(voice):
+    """Can this voice read Devanagari? The other Edge voices send no sound at all for it."""
+    return str(voice).startswith("hi-") or "Multilingual" in str(voice) or "hi_IN" in str(voice)
+
+
 def effective(script, cfg, log=None):
     """Default settings + the script's own style + automatic Hindi voice/font."""
     c = copy.deepcopy(cfg)
@@ -47,12 +53,13 @@ def effective(script, cfg, log=None):
     if c.get("tts_engine") == "piper" and str(c.get("voice", "")).endswith(".onnx"):
         c["piper_model"] = c["voice"]  # this reel picked its own offline voice
         c["voice"] = cfg.get("voice", "en-US-GuyNeural")
-    if is_hindi(script):
-        hi_model = cfg.get("piper_model_hi") or ""
-        hi_path = paths.full(hi_model)
-        if c.get("tts_engine") == "piper" and hi_model and os.path.exists(hi_path):
-            if "hi_IN" not in os.path.basename(str(c.get("piper_model", ""))):
-                c["piper_model"] = hi_model  # offline Hindi voice
+    # what the voice has to read: a Hinglish reel can have its lines in Devanagari in "say"
+    reads_hindi = is_hindi(script) or bool(_DEVANAGARI.search(" ".join(map(str, c.get("say") or []))))
+    if reads_hindi:
+        offline = next((m for m in (str(c.get("piper_model") or ""), cfg.get("piper_model_hi"))
+                        if "hi_IN" in os.path.basename(m or "") and tts.on_this_pc(m)), None)
+        if c.get("tts_engine") == "piper" and offline:
+            c["piper_model"] = offline
         elif c.get("tts_engine") != "edge":
             if log:
                 log(f"  Hindi script: switching voice {c.get('tts_engine')} -> edge (download an offline Hindi "
@@ -64,11 +71,10 @@ def effective(script, cfg, log=None):
         c["tts_engine"] = "edge"
         if str(c.get("voice", "")).endswith(".onnx"):
             c["voice"] = "en-US-GuyNeural"
-    if is_hindi(script):
-        if c.get("tts_engine") == "edge" and not str(c.get("voice", "")).startswith("hi-"):
-            c["voice"] = cfg.get("voice_hi") or "hi-IN-MadhurNeural"
-        if "font" not in st:
-            c["font"] = cfg.get("font_hi") or "Nirmala UI"
+    if reads_hindi and c.get("tts_engine") == "edge" and not speaks_hindi(c.get("voice", "")):
+        c["voice"] = cfg.get("voice_hi") or "hi-IN-MadhurNeural"
+    if is_hindi(script) and "font" not in st:
+        c["font"] = cfg.get("font_hi") or "Nirmala UI"
     return c
 
 

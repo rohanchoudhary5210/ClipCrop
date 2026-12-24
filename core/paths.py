@@ -94,14 +94,16 @@ def for_the_ai():
         return
     python = sys.executable.replace("pythonw.exe", "python.exe")
     python = f'"{python}"' if " " in python else python
-    guides = os.path.join(DOCS, "studio")
-    texts = {f: os.path.join(BASE, f) for f in ("AGENTS.md", "CLAUDE.md", "GEMINI.md")}
-    texts.update({os.path.join("docs", "studio", f): os.path.join(guides, f) for f in files(guides)})
-    for name, src in texts.items():
+    guides = [os.path.join(d, f) for d, _, names in os.walk(os.path.join(DOCS, "studio")) for f in names if not f.endswith(".pyc")]
+    for src in [os.path.join(BASE, f) for f in ("AGENTS.md", "CLAUDE.md", "GEMINI.md")] + guides:
+        dest = os.path.join(HOME, os.path.relpath(src, BASE))
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        if not src.endswith(".md"):
+            shutil.copyfile(src, dest)
+            continue
         with open(src, encoding="utf-8") as f:
             text = f.read().replace(".venv\\Scripts\\python", python)
-        os.makedirs(os.path.dirname(os.path.join(HOME, name)), exist_ok=True)
-        with open(os.path.join(HOME, name), "w", encoding="utf-8") as f:
+        with open(dest, "w", encoding="utf-8") as f:
             f.write(text)
     with open(os.path.join(HOME, "cli.py"), "w", encoding="utf-8") as f:
         f.write(f"import runpy, sys\nsys.path.insert(0, {BASE!r})\nrunpy.run_path({os.path.join(BASE, 'cli.py')!r}, run_name='__main__')\n")

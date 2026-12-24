@@ -13,15 +13,17 @@ from gui.page_batch import BatchPage
 from gui.page_coded import CodedPage
 from gui.page_create import CreatePage
 from gui.page_downloads import DownloadsPage
+from gui.page_footage import FootagePage
 from gui.page_misc import HelpPage, PromptPage
 from gui.page_settings import SettingsPage
 from gui.page_studio import StudioPage
+from gui.page_videos import VideosPage
 from gui import widgets as W
 from gui.widgets import C, F, FM, Btn, icon_label, install_wheel, label, voice_choices
 
 APP_NAME = "ClipCrop"
-NAV = [("create", "video", "New reel"), ("batch", "list", "Batch"), ("prompt", "edit", "Write scripts"),
-       ("studio", "play", "Studio"), ("coded", "video", "Coded reel"), ("downloads", "download", "Downloads"), ("settings", "settings", "Settings")]
+NAV = [("create", "video", "New reel"), ("batch", "list", "Batch"), ("videos", "movie", "Videos"), ("prompt", "edit", "Write scripts"),
+       ("studio", "play", "Studio"), ("footage", "cut", "Edit footage"), ("coded", "video", "Coded reel"), ("downloads", "download", "Downloads"), ("settings", "settings", "Settings")]
 COMMON_FONTS = ["Arial Black", "Impact", "Segoe UI Black", "Bahnschrift", "Nirmala UI", "Arial", "Verdana",
                 "Montserrat", "Montserrat Black", "Bebas Neue", "Anton", "Poppins", "Roboto"]
 
@@ -84,7 +86,9 @@ class App(tk.Tk):
         self.pages = {"create": CreatePage(self.pages_box, self), "batch": BatchPage(self.pages_box, self),
                       "prompt": PromptPage(self.pages_box, self), "settings": SettingsPage(self.pages_box, self),
                       "downloads": DownloadsPage(self.pages_box, self), "help": HelpPage(self.pages_box, self),
-                      "coded": CodedPage(self.pages_box, self), "studio": StudioPage(self.pages_box, self)}
+                      "coded": CodedPage(self.pages_box, self), "studio": StudioPage(self.pages_box, self),
+                      "videos": VideosPage(self.pages_box, self)}
+        self.pages["footage"] = FootagePage(self.pages_box, self)  # it shows the AI picked on Write scripts
         install_wheel(self)
         self.show("create")
         self._badge()
@@ -234,6 +238,10 @@ class App(tk.Tk):
             self.pages["batch"].refresh_if_changed()  # update the list before it is shown, only if needed
         elif key == "studio":
             self.pages["studio"].refresh()
+        elif key == "videos":
+            self.pages["videos"].refresh()
+        if old == "videos" and key != old:
+            self.pages["videos"].stop()
         page = self.pages[key]
         self._place(page)
         page.tkraise()
@@ -301,8 +309,15 @@ class App(tk.Tk):
             self.pages["settings"].close()
             self.pages["prompt"].close_studio()
             self.pages["studio"].close()
+            self.pages["footage"].close()
         finally:
             self.destroy()
+
+    def restart(self):
+        """Close without saving anything, the files on disk are newer than this window, and open again."""
+        self.pages["studio"].close()
+        subprocess.Popen([sys.executable] + ([] if getattr(sys, "frozen", False) else [os.path.join(paths.BASE, "app.py")]))
+        self.destroy()
 
     def update_download_badge(self):
         row, ic, tx, badge = self.nav["downloads"]
@@ -739,12 +754,14 @@ class App(tk.Tk):
     def open_video(self, sid):
         v = self.video_of(sid)
         if v:
-            open_path(v)
+            self.pages["videos"].play(v)
         else:
             messagebox.showinfo(APP_NAME, "This reel isn't made yet.")
 
     def show_file(self, sid):
-        v = self.video_of(sid)
+        self.show_in_folder(self.video_of(sid))
+
+    def show_in_folder(self, v):
         if v and sys.platform == "win32":
             subprocess.Popen(["explorer", "/select,", os.path.normpath(v)])
         else:
@@ -814,6 +831,7 @@ if __name__ == "__main__":
     winopen.leave_folder()
     if winopen.hand_over(clcp_file):
         sys.exit(0)
+    paths.for_the_ai()  # also for an AI he opens in that folder himself
     app = App()
     if clcp_file:
         app.after(1000, lambda: app.pages["studio"].open_file(clcp_file))

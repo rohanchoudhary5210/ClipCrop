@@ -20,7 +20,7 @@ import urllib.parse
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from .. import ai_agent, config, paths, render, thumbs
+from .. import ai_agent, config, paths, render, thumbs, winopen
 from . import captions, project, undo
 
 PAGE = os.path.join(os.path.dirname(__file__), "page.html")
@@ -65,11 +65,25 @@ def studio_url(folder):
         return _urls[folder]
 
 
-def stop_previews():
+def _stop_preview(folder):
     with _url_lock:
-        for folder in list(_urls):
-            project._hf(["preview", "--stop", "."], folder, timeout=30)
-            _urls.pop(folder)
+        project._hf(["preview", "--stop", "."], folder, timeout=30)
+        _urls.pop(folder, None)
+
+
+def stop_previews():
+    for folder in list(_urls):
+        _stop_preview(folder)
+
+
+def delete(folder):
+    """Move a reel's folder to the Recycle Bin. OSError, and all of it stays, if something in it is in use."""
+    try:
+        winopen.recycle(folder)
+    except OSError:  # HyperFrames' preview runs in there
+        with contextlib.suppress(OSError, subprocess.SubprocessError):
+            _stop_preview(folder)
+        winopen.recycle(folder)
 
 
 def open_window(url):

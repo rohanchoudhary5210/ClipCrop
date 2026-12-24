@@ -125,7 +125,11 @@ def _abs(base, p):
 
 def piper_ready(cfg):
     """Is the offline voice this config asks for on the PC?"""
-    return all(cfg.get(k) and os.path.exists(_abs(paths.HOME, cfg[k])) for k in ("piper_exe", "piper_model"))
+    return all(on_this_pc(cfg.get(k)) for k in ("piper_exe", "piper_model"))
+
+
+def on_this_pc(piper_file):
+    return bool(piper_file) and os.path.exists(_abs(paths.HOME, piper_file))
 
 
 def _rate_int(r):
@@ -168,8 +172,9 @@ def make_voice(segments, workdir, cfg, base_dir):
 
         # normalise every part to the same wav format so they join cleanly
         part = os.path.join(workdir, f"part{i}.wav")
-        # Edge leaves about a second of silence after a line: too slow when people answer each other
-        tight = "areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse," if cfg.get("voices") else ""
+        # Edge leaves 1 to 1.7 seconds of silence after every line: a third of the reel
+        tight = ("areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse,"
+                 if engine == "edge" and cfg.get("tight", True) else "")
         ff.run(["-i", raw, "-af", f"{tight}apad=pad_dur={gap:.2f}", "-ar", "44100", "-ac", "1", part])
         dur = ff.duration(part)
         speech_dur = dur - gap
@@ -192,7 +197,11 @@ def make_voice(segments, workdir, cfg, base_dir):
     return voice, seg_times, words
 
 
-def test_voice(cfg, base_dir, workdir, text="Hi! This is how your reels will sound. Follow for more."):
+ENGLISH_SAMPLE = "Hi! This is how your reels will sound. Follow for more."
+HINDI_SAMPLE = "नमस्ते! आपकी रील्स ऐसी सुनाई देंगी। और वीडियो के लिए फॉलो करें।"
+
+
+def test_voice(cfg, base_dir, workdir, text=ENGLISH_SAMPLE):
     """Make a short sample with the current settings. Returns the wav path."""
     os.makedirs(workdir, exist_ok=True)
     voice, _, _ = make_voice([text], workdir, cfg, base_dir)

@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>ClipCrop</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #131314; color: #a0a0a6; font: 14px "Segoe UI", sans-serif; overflow: hidden }
+  video { width: 100%; height: 100%; display: block; outline: 0 }
+  p { display: none; margin: 0; padding: 80px 24px; text-align: center }
+  .bad video { display: none } .bad p { display: block }
+</style>
+<video controls autoplay></video>
+<p>ClipCrop can't play this kind of video. Press Show in folder, then open it in another player.</p>
+<script>
+  const video = document.querySelector("video")
+  const play = () => { document.body.className = ""; video.src = location.hash.slice(1); video.focus() }
+  video.onerror = () => { document.body.className = "bad" }
+  addEventListener("hashchange", play)
+  play()
+</script>

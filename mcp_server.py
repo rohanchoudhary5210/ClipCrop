@@ -137,7 +137,8 @@ def clipcrop_import_scripts(scripts: list[dict], topic: str) -> str:
 
     Each script: {"hook": str, "lines": [str, ...], "cta": str, "keywords": ["2-3 word stock search", ...],
     "caption": "post caption #tags", "style": {...optional, e.g. {"tts_engine": "edge", "voice": "hi-IN-MadhurNeural"}}}.
-    Hinglish in Roman letters needs that hi-IN style; Devanagari Hindi gets the Hindi voice on its own.
+    Hinglish in Roman letters needs that hi-IN style plus "voice_rate": "+15%" and "say": every part (hook, each line, cta) again in
+    Devanagari with exactly as many words, or it sounds like a robot. Devanagari Hindi gets the Hindi voice on its own.
 
     Args:
         scripts: list of script objects as above.

@@ -78,3 +78,65 @@ def test_a_studio_run_starts_with_the_choice(page, window, monkeypatch):
     page.studio.set(True)
     page._studio_start("1 reel")
     assert (page._session.agent, page._session.model, page._session.effort) == ("claude", "sonnet", "medium")
+
+
+def test_the_voice_is_picked_remembered_and_used(page, window, monkeypatch):
+    from gui.page_misc import AI_VOICES
+    brian = "en-US-BrianMultilingualNeural"
+    used = {}
+    monkeypatch.setattr(ai_agent, "run", lambda agent, *a, **k: used.update(k) or True)
+    for voice in (brian, ""):  # "" = the AI chooses
+        _pick(page.voice_box, AI_VOICES[voice])
+        page.set_ai("claude", "opus", "high")  # another AI doesn't forget the voice
+        assert config.load_config()["ai_voice"] == voice
+        page.request.set("1 reel")
+        page._agent_toggle()
+        _until(window, lambda: page._proc is None)
+        assert (used["env"] or {}).get("CLIPCROP_VOICE", "") == voice
+
+
+def test_the_voice_is_only_asked_when_the_ai_speaks(page):
+    page.set_mode("me")
+    assert not page.voice_row.winfo_manager()
+    page.set_mode("ai")
+    assert page.voice_row.winfo_manager()
+
+
+def test_he_can_hear_the_voice_before_he_picks_it(page, window, monkeypatch):
+    from core import tts
+    from gui.page_misc import AI_VOICES
+    heard, played = [], []
+    monkeypatch.setattr(tts, "test_voice", lambda cfg, *a: heard.append((cfg["tts_engine"], cfg["voice"])) or "x.wav")
+    monkeypatch.setattr(window, "open_path", played.append)
+    window.cfg["tts_engine"] = "piper"
+    _pick(page.voice_box, AI_VOICES["en-US-BrianMultilingualNeural"])
+    page.hear()
+    _until(window, lambda: played)
+    assert heard == [("edge", "en-US-BrianMultilingualNeural")] and played == ["x.wav"]
+
+
+def test_every_voice_he_downloads_is_in_the_list_at_once(page, window, monkeypatch):
+    from core import tts
+    offline, english = "Pratham · Hindi · male · offline", "Ryan · English (US) · male · offline"
+    assert offline not in page.voice_box["values"]
+    os.makedirs(paths.PIPER_DIR, exist_ok=True)
+    for f in ("piper.exe", "hi_IN-pratham-medium.onnx", "hi_IN-pratham-medium.onnx.json", "en_US-ryan-medium.onnx", "en_US-ryan-medium.onnx.json"):
+        open(os.path.join(paths.PIPER_DIR, f), "w").close()
+    page.fill_voices()  # what opening the list does
+    assert offline in page.voice_box["values"] and english in page.voice_box["values"]
+    _pick(page.voice_box, offline)
+    assert config.load_config()["ai_voice"] == "tools/piper/hi_IN-pratham-medium.onnx" == page.picked_voice()
+    heard = []
+    monkeypatch.setattr(tts, "test_voice", lambda cfg, a, b, text: heard.append((cfg["tts_engine"], cfg["piper_model"], text)) or "x.wav")
+    monkeypatch.setattr(window, "open_path", lambda p: None)
+    page.hear()
+    _until(window, lambda: heard and not page._hearing)
+    _pick(page.voice_box, english)
+    page.hear()
+    _until(window, lambda: len(heard) == 2)
+    assert heard == [("piper", "tools/piper/hi_IN-pratham-medium.onnx", tts.HINDI_SAMPLE),
+                     ("piper", "tools/piper/en_US-ryan-medium.onnx", tts.ENGLISH_SAMPLE)]  # each in a language it speaks
+    _pick(page.voice_box, offline)
+    os.remove(os.path.join(paths.PIPER_DIR, "hi_IN-pratham-medium.onnx"))
+    page.fill_voices()
+    assert (page.voice.get(), page.picked_voice()) == ("AI chooses", "")  # deleted: never a reel without a voice

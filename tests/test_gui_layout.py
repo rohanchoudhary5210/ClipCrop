@@ -54,10 +54,10 @@ def test_the_studio_shows_covers_in_rows_and_a_click_opens_one(window, monkeypat
     window.show("studio")
     window.update()
     page, opened = window.pages["studio"], []
-    assert len({t.winfo_y() for t in page.tiles}) == 2  # five fit beside each other
-    assert max(t.winfo_x() + t.winfo_width() for t in page.tiles) <= page.rows.canvas.winfo_width()
+    assert len({t.winfo_y() for t in page.rows.tiles}) == 2  # five fit beside each other
+    assert max(t.winfo_x() + t.winfo_width() for t in page.rows.tiles) <= page.rows.canvas.winfo_width()
     monkeypatch.setattr(page, "open_reel", opened.append)
-    page.tiles[0].winfo_children()[0].event_generate("<Button-1>")
+    page.rows.tiles[0].winfo_children()[0].event_generate("<Button-1>")
     assert len(opened) == 1 and os.path.isdir(opened[0])
 
 
@@ -66,7 +66,7 @@ def test_only_a_reel_without_a_video_says_so(window):
     _, folder = _made("Not made", studio=True)
     os.remove(os.path.join(paths.OUTPUT, os.path.basename(folder)[11:] + ".mp4"))
     window.show("studio")
-    said = {t.winfo_children()[1].cget("text"): bool(t.winfo_children()[0].find_all()) for t in window.pages["studio"].tiles}
+    said = {t.winfo_children()[1].cget("text"): bool(t.winfo_children()[0].find_all()) for t in window.pages["studio"].rows.tiles}
     assert said == {"Made": False, "Not made": True}  # also while its picture is still loading
 
 

@@ -23,11 +23,12 @@ If FFmpeg was just installed but the app can't find it, restart the PC once.
 | `ClipCrop.bat debug` | opens the app with a console that shows errors (also saved to `error.log`) |
 | `ClipCrop.bat make` | makes all new reels without opening the app |
 | `ClipCrop.bat auto` | makes and uploads/schedules everything (for Task Scheduler; log: `autorun.log`) |
+| `ClipCrop.bat installer` | creates **releases\ClipCrop_Setup_1.0.0.exe** (~27 MB): the full app for any Windows 10/11 PC, with its own Python, a Start menu entry and an uninstaller. The user's reels and settings are in `C:\Users\<name>\ClipCrop`. New version: raise the number in `installer\clipcrop.iss` |
 | `ClipCrop.bat share` | creates **ClipCrop_Share.zip** (small): the other person unzips it and double-clicks ClipCrop.bat |
 | `ClipCrop.bat release` | creates **ClipCrop.zip** (~18 MB) to share: `ClipCrop.exe` + `Setup - run this first.bat` (downloads FFmpeg with a progress bar). Offline voices are on the app's **Downloads** page |
 | `ClipCrop.bat setup` | re-checks and reinstalls anything missing |
 
-Your `secrets.yaml` (keys and tokens) is never put in either zip, and the release zip uses default settings, not yours.
+Your `secrets.yaml` (keys and tokens) is never put in the installer or a zip, and the release zip uses default settings, not yours.
 
 **Downloads page (in the app):** FFmpeg (required), the offline voice engine, extra English voices and offline Hindi voices. Click ⬇ to download; if you're offline, ClipCrop shows a "No internet" message.
 
@@ -42,7 +43,7 @@ Your `secrets.yaml` (keys and tokens) is never put in either zip, and the releas
 | `data\` | your script list and reel status | – |
 | `tools\` | downloaded engines: FFmpeg and the offline voices (Downloads page) | – |
 | `docs\` | guides, `TEST_SCRIPTS.txt`, example scripts | – |
-| `releases\` | zips made by `ClipCrop.bat share` / `release` | – |
+| `releases\` | made by `ClipCrop.bat installer` / `share` / `release` | – |
 
 Temporary files (work, thumbnails, stock-clip cache) are kept in `%LOCALAPPDATA%\ClipCrop`, not in this folder.
 **Settings → Folders → Clear temporary files** frees that space.
@@ -52,7 +53,7 @@ Temporary files (work, thumbnails, stock-clip cache) are kept in `%LOCALAPPDATA%
 1. **Write scripts** → **Copy a prompt**: set your niche, press **Copy prompt**, then paste it into Claude or ChatGPT.
 2. Copy the whole reply → **Scripts & Reels → Paste scripts → Import**.
 3. **Make all new**. Each reel takes about 1–2 minutes.
-4. Select a reel → **Play reel** to check it. Edit the text on the right → **Save** → **Make selected** to redo it.
+4. Select a reel → **Play** to check it (the **Videos** page has them all). Edit the text on the right → **Save** → **Make selected** to redo it.
 5. Upload:
    - **manual** mode (default): schedule the files from `output\` in Meta Business Suite.
    - **schedule** mode: **Upload / schedule made** spreads the reels across your post times (e.g. 13:00 and 19:30 daily).
@@ -101,6 +102,17 @@ Record yourself, and ClipCrop cuts it into a reel: it finds each script line, ke
 6. **Make reel.** A line marked ⚠ is left out, and ClipCrop asks first.
 
 To check a recording from the command line: `.venv\Scripts\python cli.py raw-check <recording> <script id>`.
+
+## Edit footage: your own clips, edited by the AI
+
+1. Open **Edit footage** and pick a **template**. There are 8, plus the ones you add.
+2. Add your clips or a whole folder, and pick the **music** (or let the AI choose).
+3. Write in a few words what it is about, choose Claude Code or Antigravity, and press **Edit my video**.
+4. To change it later, choose the video in the list, write what should change, and press **Change it with AI**.
+
+**Study a style…** takes a video you like and asks what to study in it (cuts, colours, text…, or your own words; empty = everything). The AI works out its cuts, rhythm, colours and text and keeps that as a new template (in `data\templates`).
+**View or edit** (or a double click on a template) shows everything the template says. Change or delete your own; a change to one of the 8 ready ones is saved as your own copy. Videos you already made stay as they are.
+Your clips are never changed. The AI gets small pictures of them; the videos stay on your PC. The guide the AI follows is `docs\studio\FOOTAGE.md`.
 
 ## Claude MCP server
 

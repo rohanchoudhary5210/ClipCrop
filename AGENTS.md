@@ -17,12 +17,19 @@ code unless he asks for that.
    [{"hook": "...", "lines": ["...", "..."], "cta": "...",
      "keywords": ["2-3 word English stock-video search", "..."],
      "caption": "post caption with #hashtags",
-     "style": {"tts_engine": "edge", "voice": "hi-IN-MadhurNeural"}}]
+     "style": {"tts_engine": "edge", "voice": "hi-IN-MadhurNeural", "voice_rate": "+15%", "say": ["...", "...", "...", "..."]}}]
    ```
 
    - `style` is optional. Its keys are listed on the Help page (JSON format) and in `core/style.py` `STYLE_KEYS`.
    - **Hindi in Devanagari** gets the Hindi voice on its own.
-   - **Hinglish in Roman letters** does not: always add `"style": {"tts_engine": "edge", "voice": "hi-IN-MadhurNeural"}`.
+   - **Hinglish in Roman letters** does not: always add `"style": {"tts_engine": "edge", "voice": "hi-IN-MadhurNeural",
+     "voice_rate": "+15%", "say": [...]}`. `"say"` = every part (hook, each line, cta) again in Devanagari, English words too
+     ("save karo" -> "सेव करो"), with exactly as many words; the screen keeps the Hinglish. Without it the voice
+     mispronounces the words and sounds like a robot.
+   - **Speed:** never above `"+20%"`, it sounds squeezed. Reel too long? Use fewer words. Write lines the way people talk:
+     short, with commas where one would breathe, and `?` or `!` where the voice should rise.
+   - **Rohan picked a voice** (`CLIPCROP_VOICE` is set): ClipCrop puts it in every script itself, whatever `"voice"` says. Write the
+     rest as always, `"say"` too, and leave `"voices"` out unless several people talk.
    - **Several people talking** (one part = one person's line): give each part its own `"voices"`, `"pitches"` (Hz, so two people can
      share a voice) and `"say"` (the line in Devanagari with as many words; the screen keeps the Hinglish). Same person, same voice
      and pitch in every reel; Bunty, Meera and the others are in `docs\studio\CAST.md`.
@@ -91,6 +98,7 @@ When the prompt says "section 'Studio'":
 2. Run `.venv\Scripts\python cli.py studio-prepare inbox\<file>.json`. It prints one project folder per script
    (`studio\<date>-<id>\`) with `voice.wav`, `timings.json` (when each part and word is spoken), `index.html`
    and one empty scene per part: `compositions\scene01.html`, `scene02.html`, ...
+   **`inbox\CHANNEL.md`**, if it is there, says which format Rohan's own channel always has. It wins over steps 1 and 3.
 3. **Read `docs\studio\STYLES.md` and follow it**: it picks the reel's look and techniques from the installed style
    libraries, and says how to check your work. Write the project's `LOOK.md` before the first scene.
 4. Animate each scene: edit only `compositions\sceneNN.html` inside the printed folders. Keep the
@@ -113,6 +121,12 @@ When the prompt says "section 'Studio'":
    track 8. `data-media-start` always equals `data-start`, or his lips leave his voice; two face clips never overlap.
 8. Rohan can pause you, edit, and resume you, or send a sentence about a project ("selected" is what he clicked in
    the Studio). Do exactly that, and keep every change he made.
+
+## Edit footage (his own clips, cut after a template)
+
+When the prompt names `docs\studio\FOOTAGE.md`, or Rohan asks to change a video made on the Edit footage page: that file has the whole job.
+ClipCrop makes the folder (`data\edits\...`, or `data\studies\...` for a style), you write one JSON file in it and run
+`cli.py footage-make <folder>` or `cli.py style-keep <folder>`. Without such a folder, ask Rohan to choose the clips on that page.
 
 ## Rules
 

@@ -41,9 +41,9 @@
   .scene .len button { background:#2c3344; border:0; color:var(--dim); border-radius:4px; font-size:10px; padding:1px 4px; cursor:pointer; }
   .arrow { position:absolute; top:-24px; transform:translateX(-50%); font-size:11px; font-weight:700; white-space:nowrap; transition:left .4s; }
   .arrow::after { content:""; display:block; margin:1px auto 0; width:0; height:0; border:6px solid transparent; border-top-color:currentColor; }
-  #log { font:12px/1.6 Consolas, monospace; white-space:pre-wrap; overflow-wrap:anywhere; background:#050805; color:#2f9e4f; border:1px solid #12301c;
+  #log { font:12px/1.6 Consolas, monospace; white-space:pre-wrap; overflow-wrap:anywhere; background:#050805; color:#fff; border:1px solid #12301c;
          border-radius:6px; padding:10px; flex:1; overflow:hidden auto; min-height:120px; color-scheme:dark; scrollbar-width:thin; scrollbar-color:#1d5a31 transparent; }
-  #log .ok, #now { color:#4dff7c; } #log .bad { color:#ff6b6b; } #log .said { color:#a9e8b9; margin:8px 0; }
+  #log .bad { color:#ff6b6b; } #log .said { margin:8px 0; }
   #now { margin-top:10px; font-weight:700; } #now::after { content:""; display:inline-block; width:.6em; height:1.1em; margin-left:6px; vertical-align:text-bottom; background:currentColor; }
   @media (prefers-reduced-motion:no-preference) { #now::after { animation:blink 1.1s steps(2, jump-none) infinite; } } @keyframes blink { to { opacity:0; } }
   .agent { border:1px solid var(--line); border-left:4px solid var(--c); border-radius:6px; padding:6px 8px; margin-bottom:6px; }

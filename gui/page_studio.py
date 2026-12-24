@@ -6,9 +6,7 @@ from tkinter import filedialog, messagebox, simpledialog
 
 from core import library, paths
 
-from .widgets import C, F, Btn, ScrollFrame, label
-
-COVER_W, COVER_H, GAP = 160, 284, 16
+from .widgets import C, Btn, Covers, label
 
 TRUST = """This reel came from a file. Do you trust the person who sent it?
 
@@ -30,10 +28,8 @@ class StudioPage(tk.Frame):
         label(head, "Studio", size=18, weight="bold").pack(anchor="w")
         label(head, "Click a reel to edit it yourself or tell the AI what to change. New ones come from "
                     "Write scripts, with Studio reel or My face and voice.", muted=True).pack(anchor="w")
-        self.rows = ScrollFrame(self.list)
+        self.rows = Covers(self.list, app)
         self.rows.pack(fill="both", expand=True, padx=(24, 8), pady=(0, 16))
-        self.rows.bind("<Configure>", lambda e: self._arrange())
-        self.tiles = []
         self.editor = tk.Frame(self, bg=C["bg"])
         bar = tk.Frame(self.editor, bg=C["bg"])
         bar.pack(fill="x", padx=8, pady=6)
@@ -53,39 +49,45 @@ class StudioPage(tk.Frame):
         if not self.list.winfo_manager():
             return  # the editor is open
         from core.studio import project
-        for w in self.rows.inner.winfo_children():
-            w.destroy()
-        reels, state = project.reels(), library.load_state()
-        if not reels:
-            label(self.rows.inner, "No Studio reels yet.", muted=True).pack(anchor="w", pady=20)
-        self.tiles = [self._tile(r, state.get(r["id"]) or {}) for r in reels]
-        self._arrange()
+        state = library.load_state()
+        self.rows.fill([self._item(r, state.get(r["id"]) or {}) for r in project.reels()], "No Studio reels yet.")
 
-    def _arrange(self):
-        """As many covers in a row as fit."""
-        n = max((self.rows.winfo_width() - 16 + GAP) // (COVER_W + 4 + GAP), 1)  # 16: the scrollbar, 4: a cover's border
-        for i, tile in enumerate(self.tiles):
-            tile.grid(row=i // n, column=i % n, sticky="n", padx=(0, GAP), pady=(0, 20))
-
-    def _tile(self, reel, info):
-        tile = tk.Frame(self.rows.inner, bg=C["bg"], cursor="hand2")
-        cover = tk.Canvas(tile, width=COVER_W, height=COVER_H, bg=C["card"], highlightthickness=2, highlightbackground=C["line"])
-        video = info.get("video", "")
-        if not os.path.exists(video):
-            cover.create_text(COVER_W // 2, COVER_H // 2, text="No video yet", fill=C["muted"], font=F(9))
-        self.app.thumb(video, COVER_W, COVER_H, lambda img: img and cover.winfo_exists() and
-                       cover.create_image(2, 2, image=img, anchor="nw"))
-        hook = reel["hook"]
+    def _item(self, reel, info):
         when = datetime.datetime.fromtimestamp(reel["changed"]).strftime("%d %b %Y")
-        parts = [cover, label(tile, hook if len(hook) < 47 else hook[:45] + "…", wraplength=COVER_W),
-                 label(tile, f"{info['duration']} s · {when}" if info.get("duration") else when, muted=True, size=9)]
-        for w, gap in zip(parts, ((0, 6), 0, 0)):
-            w.pack(anchor="w", pady=gap)
-        for w in [tile, *parts]:
-            w.bind("<Button-1>", lambda e: self.open_reel(reel["folder"]))
-            w.bind("<Enter>", lambda e: cover.configure(highlightbackground=C["muted"]))
-            w.bind("<Leave>", lambda e: cover.configure(highlightbackground=C["line"]))
-        return tile
+        return (info.get("video", ""), reel["hook"], f"{info['duration']} s · {when}" if info.get("duration") else when,
+                lambda: self.open_reel(reel["folder"]), lambda: self._delete(reel))
+
+    # ---- deleting ----
+    def _delete(self, reel):
+        if messagebox.askyesno("ClipCrop", f"Delete this reel?\n\n{reel['hook']}\n\nIts Studio folder goes to the Recycle Bin. "
+                                           "The finished video stays in the output folder.", icon="warning", default="no"):
+            self.remove([reel["id"]])
+
+    def remove(self, ids):
+        """Take these reels off every list, and their Studio folders to the Recycle Bin. False if one had to stay."""
+        from core.studio import project, server
+        reels = [r for r in project.reels() if r["id"] in ids]
+        folders = {r["folder"] for r in reels}
+        sessions = [s for s in [self.app.pages["prompt"].studio_session(), *self._open] if s]
+        if any(s.state in ("running", "rendering", "paused") and folders & set(s.projects()) for s in sessions):
+            messagebox.showinfo("ClipCrop", "This reel is being made or changed right now. Stop that first, then delete it.")
+            return False
+        for s in [s for s in self._open if s.only in folders]:
+            s.stop()
+            del self._open[s]
+        stuck = {}
+        for r in reels:
+            try:
+                server.delete(r["folder"])
+            except OSError as e:
+                stuck[r["id"]] = str(e)
+        library.delete_many([i for i in ids if i not in stuck])
+        self.refresh()
+        self.app.refresh_recent()
+        self.app._badge()
+        if stuck:
+            messagebox.showerror("ClipCrop", "\n\n".join(stuck.values()))
+        return not stuck
 
     def open_file(self, path=None):
         """A reel from a .clcp file: ClipCrop saves one next to every video."""

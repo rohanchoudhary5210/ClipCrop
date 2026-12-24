@@ -68,6 +68,14 @@ def clean_item(raw):
     return item, None
 
 
+VOICE_ENV = "CLIPCROP_VOICE"  # set for the agent's commands: the voice Rohan picked, whatever the agent writes
+
+
+def voice_style(voice):
+    """The style keys for a voice picked by its id: an Edge voice, or the file of an offline one."""
+    return {"tts_engine": "piper" if voice.endswith(".onnx") else "edge", "voice": voice}
+
+
 def parse_pasted(text):
     """Accept the reply pasted from Claude/ChatGPT: strips ```json fences and extra text."""
     text = re.sub(r"```(?:json)?", "", text)
@@ -85,12 +93,14 @@ def parse_pasted(text):
         data = json.loads(text[start:end + 1])
     if not isinstance(data, list):
         raise ValueError("Expected a JSON list of scripts.")
-    good, errors = [], []
+    good, errors, his = [], [], os.environ.get(VOICE_ENV)
     for i, raw in enumerate(data, 1):
         item, err = clean_item(raw)
         if err:
             errors.append(f"#{i}: {err}")
         else:
+            if his:
+                item["style"] = dict(item.get("style") or {}, **voice_style(his))
             good.append(item)
     return good, errors
 
