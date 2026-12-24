@@ -1,7 +1,8 @@
 """A reel in which several people talk: each part can have its own voice, pitch and spelling for the voice."""
 import pytest
 
-from core import library, presets, render, tts
+from core import library, paths, presets, render, tts
+from core.style import effective
 
 CFG = {"tts_engine": "edge", "voice": "hi-IN-MadhurNeural", "voice_rate": "+10%"}
 
@@ -60,8 +61,9 @@ def _sound(path, *tones):
               + f"concat=n={len(tones)}:v=0:a=1[o]", "-map", "[o]", path])
 
 
-@pytest.mark.parametrize("style, length", [({"voices": ["a", "b"]}, 1.5 + tts.GAP), ({}, 2.5 + tts.GAP)])
-def test_people_answer_each_other_without_the_silence_the_voice_leaves(monkeypatch, tmp_path, style, length):
+@pytest.mark.parametrize("style, length", [({}, 1.5 + tts.GAP), ({"voices": ["a", "b"]}, 1.5 + tts.GAP),
+                                           ({"tight": False}, 2.5 + tts.GAP), ({"tts_engine": "silent"}, 1.2 + tts.GAP)])
+def test_the_silence_the_voice_leaves_after_a_line_is_cut(monkeypatch, tmp_path, style, length):
     def edge(text, out, voice, rate, pitch="+0Hz"):
         _sound(out, (0.2, False), (0.5, True), (0.3, False), (0.5, True), (1.0, False))  # a pause inside the line stays
         return [{"text": text, "start": 0.2, "end": 1.4}]
@@ -103,3 +105,50 @@ def test_the_new_reel_page_keeps_the_voices(window):
     assert {k: page.build_item()["style"].get(k) for k in style} == style
     page.parts[1]["text"] = "Naya"
     assert page.build_item()["style"]["say"] == ["एक", "", "तीन"]
+
+
+# ---- the voice Rohan picks for the AI's reels ----
+WRITTEN = '[{"hook": "Ruk!", "lines": ["Kab tak?"], "style": {"tts_engine": "edge", "voice": "hi-IN-MadhurNeural", "say": ["रुक!", "कब तक?"]}}]'
+
+
+def test_the_voice_he_picked_is_used_whatever_the_ai_wrote(monkeypatch):
+    monkeypatch.setenv(library.VOICE_ENV, "en-US-BrianMultilingualNeural")
+    items, _ = library.parse_pasted(WRITTEN)
+    assert items[0]["style"] == {"tts_engine": "edge", "voice": "en-US-BrianMultilingualNeural", "say": ["रुक!", "कब तक?"]}
+    assert library.parse_pasted('{"hook": "h", "lines": ["l"]}')[0][0]["style"]["voice"] == "en-US-BrianMultilingualNeural"
+    monkeypatch.delenv(library.VOICE_ENV)
+    assert library.parse_pasted(WRITTEN)[0][0]["style"]["voice"] == "hi-IN-MadhurNeural"
+
+
+@pytest.mark.parametrize("voice, used", [("en-US-BrianMultilingualNeural", "en-US-BrianMultilingualNeural"),
+                                         ("en-US-GuyNeural", "hi-IN-MadhurNeural")])
+def test_a_voice_that_speaks_hindi_too_keeps_a_devanagari_reel(voice, used):
+    reel = {"hook": "नमस्ते दोस्तों", "lines": ["कैसे हो"], "style": {"tts_engine": "edge", "voice": voice}}
+    assert effective(reel, CFG)["voice"] == used  # Guy has no Hindi: the service sends no sound at all
+
+
+@pytest.fixture
+def piper(monkeypatch, tmp_path):
+    """The offline voices on this PC. Returns the settings of somebody who uses them."""
+    monkeypatch.setattr(paths, "PIPER_DIR", str(tmp_path))
+    for f in ("piper.exe", "en_US-ryan-medium.onnx", "hi_IN-priyamvada-medium.onnx"):
+        (tmp_path / f).write_bytes(b"x")
+    return dict(CFG, tts_engine="piper", piper_exe="gone/piper.exe", piper_model="gone/en_US-ryan-medium.onnx",
+                piper_model_hi="gone/hi_IN-pratham-medium.onnx", voice="en-US-GuyNeural")
+
+
+def test_an_offline_voice_he_picked_is_used_too(monkeypatch, piper):
+    his = "tools/piper/hi_IN-priyamvada-medium.onnx"
+    monkeypatch.setenv(library.VOICE_ENV, his)
+    item = library.parse_pasted(WRITTEN)[0][0]
+    assert (item["style"]["tts_engine"], item["style"]["voice"]) == ("piper", his)
+    for reel in (item, dict(item, hook="नमस्ते दोस्तों")):  # Pratham, the usual Hindi voice, isn't on this PC
+        got = effective(reel, piper)
+        assert (got["tts_engine"], got["piper_model"]) == ("piper", his)
+
+
+def test_a_line_spelled_in_devanagari_never_goes_to_a_voice_without_hindi(piper):
+    hinglish = {"hook": "Ruk!", "lines": ["Kab tak?"], "style": {"say": ["रुक!", "कब तक?"]}}
+    got = effective(hinglish, piper)  # Ryan would read it, and there is no Pratham: the online Hindi voice
+    assert (got["tts_engine"], got["voice"]) == ("edge", "hi-IN-MadhurNeural")
+    assert "font" not in got  # the screen shows Roman letters

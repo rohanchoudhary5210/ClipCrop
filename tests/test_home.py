@@ -52,6 +52,8 @@ def test_the_ai_finds_its_instructions_and_commands_there(program, tmp_path):
     text = (home / "AGENTS.md").read_text(encoding="utf-8")
     assert sys.executable in text and ".venv\\Scripts\\python" not in text.replace(sys.executable, "")
     assert (home / "docs" / "studio" / "STYLES.md").exists() and (home / "CLAUDE.md").exists()
+    fonts = os.path.join("docs", "studio", "pixel-game", "Jersey10-Regular.ttf")  # a look with its own folder, and not only text in it
+    assert (home / fonts).read_bytes() == (program / fonts).read_bytes()
     (home / "inbox").mkdir()
     (home / "inbox" / "a.json").write_text('[{"hook": "Hi", "lines": ["there"]}]')
     run = lambda *a: subprocess.run([sys.executable, "-B", "cli.py", *a], cwd=home, env=dict(os.environ, **env), capture_output=True, text=True)

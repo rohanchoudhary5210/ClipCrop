@@ -83,6 +83,14 @@ FAST = ("\nFAST: Rohan wants this reel quickly. Read one look file and at most o
 
 
 def prompt(request, coded, studio=False):
+    if studio == "footage":  # a video from his own clips; request: the folder, and what to change in one that exists
+        return (f"Read docs\\studio\\FOOTAGE.md in this folder and follow it, section 'Edit a video'. The folder is {request}\n"
+                "Do the whole job now without asking questions, until cli.py footage-make has made the video and you have checked its "
+                "pictures. Don't make reels from scripts, and don't upload or post anything.")
+    if studio == "style":  # request: the folder of a studied video
+        return (f"Read docs\\studio\\FOOTAGE.md in this folder and follow it, section 'Study a style'. The folder is {request}\n"
+                "Do the whole job now without asking questions, until cli.py style-keep has kept the template. Don't make a video, and "
+                "don't upload or post anything.")
     if studio == "edit":  # one change to a finished Studio reel, in a new conversation
         return (f"Read AGENTS.md in this folder and follow it, section 'Studio'. {request}\n"
                 "That project already exists: make only this change in it, without asking questions. Don't write a "
@@ -198,7 +206,7 @@ class Reader:
 def run(agent, request, coded, log, keep=lambda proc: None, on_event=None, studio=False, resume=None,
         fast=False, env=None, model="", effort=""):
     """Run the agent to the end, sending readable lines to log. keep(proc) lets a Stop button kill it.
-    studio: True = make Studio reels, "edit" = change one. fast: less thinking and fewer rounds. env: extra
+    studio: True = make Studio reels, "edit" = change one, "footage" = edit his clips, "style" = study a video. fast: less thinking and fewer rounds. env: extra
     environment variables for the agent and every command it runs. model, effort: from models(), "" = the tool's own.
     on_event(dict) gets every parsed stream event (Studio arrows). resume: a conversation id, and
     request is its next turn. Returns True if the agent says it finished."""

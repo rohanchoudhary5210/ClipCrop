@@ -513,3 +513,11 @@ def test_the_wish_to_keep_pauses_reaches_the_agents_commands(env, monkeypatch):
         s.start()
         s.join()
         assert env["env"].get(S.recording_layer.KEEP_PAUSES) == want and env["env"][S.recording_layer.ENV] == "me.mp4"
+
+
+def test_the_voice_he_picked_reaches_the_agents_commands(env):
+    for voice in ("hi-IN-SwaraNeural", ""):
+        s = S.Session("claude", "x", False, voice=voice)
+        s.start()
+        s.join(10)
+        assert (env["env"] or {}).get("CLIPCROP_VOICE", "") == voice

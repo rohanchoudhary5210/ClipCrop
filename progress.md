@@ -4,6 +4,22 @@ Branch: `studio` · Plan: [docs/plans/2026-12-22-studio.md](docs/plans/2026-12-2
 
 Har task ke baad ye file update hoti hai. **Ghar ya doosre PC par: [docs/GHAR_PAR.md](docs/GHAR_PAR.md)** (setup, video/audio test, security review kahan tak hua).
 
+## Kya kahan hai (23 Dec 2026, shaam)
+
+| Kya | Kahan |
+|---|---|
+| Asli folder, office PC: code, reels, settings | `C:\Users\orcas\Downloads\ClipCrop-studio\ClipCrop-studio` |
+| **Packaged app** (setup file, 27 MB) | asli folder ke andar `releases\ClipCrop_Setup_1.0.0.exe`. Sirf program hai, reels nahi. Is PC par abhi install nahi |
+| Install hone ke baad app | `C:\Users\<naam>\AppData\Local\Programs\ClipCrop` |
+| Install hone ke baad reels aur settings | `C:\Users\<naam>\ClipCrop` |
+| Bani videos, reels ke editable folder, scripts | asli folder ke andar `output\`, `studio\`, `inbox\` |
+| Temporary files | `C:\Users\<naam>\AppData\Local\ClipCrop`. "Edit footage" ke: `data\footage` (sirf aakhri video ke shots, 1 GB tak) |
+| "Edit footage" ke kaam, seekhe hue templates | `data\edits`, `data\templates` |
+| Git backup | `D:\ClipCrop-backup.git`: sirf code, 22 Dec 13:18 tak |
+| Purani copies | `Downloads\ClipCrop-main` (GitHub wali, reels nahi), `Downloads\ClipCrop-studio\ClipCrop-studio.zip` (22 Dec raat) |
+
+**23-25 Dec ka kaam** 25 Dec 2026 ko local commit ho gaya; D: backup aur GitHub par nahi hai.
+
 ## Ho gaya
 
 | # | Kaam | Commit | Kaise check kiya |
@@ -53,11 +69,11 @@ Har task ke baad ye file update hoti hai. **Ghar ya doosre PC par: [docs/GHAR_PA
 | + | **"Umm" aur lambi chup apne aap katna** apni recording se (`core/raw/tidy.py`): My face and voice, aur New reel → Raw footage ke My voice / Me. Checkbox "Cut umms and long pauses" se band. Agle shabd se chipka "umm" nahi katta. Recording ek baar dobara suni jaati hai (Whisper ko ab umm likhne ko kaha jaata hai) | commit nahi | tests; 2 nakli awaaz (Hindi, English), kata hua audio Whisper ko dobara sunaya: saare shabd maujood |
 | + | **Chehre ki jagah har scene mein alag**: poori screen, neeche ki aadhi, ya kona (`style.face`). AI chunta hai | commit nahi | tests; banaya hua chehra, asli render |
 | + | Har kat par video ka ek frame kho sakta tha (honth awaaz se peeche); ab awaaz aur video barabar | commit nahi | test: 12 kat |
-| + | Folder kahin aur le jaane par bani hui videos mil jaati hain (`library.load_state` naam se `output\` mein dhoondhta hai) | commit nahi | 8 asli reels par dekha: 8 mili. Test likha hai, chalaya nahi (`tests/test_home.py`) |
-| + | **UI safai** (`docs/specs/2026-12-22-ui-cleanup-design.md`): Write scripts mein do tab ("Copy prompt" button pehle kabhi dikhta hi nahi tha), Studio mein covers ki gallery, Recent se Studio reel seedha Studio mein, neeche ki patti kaam na ho to patli, Settings mein awaazon ke naam | commit nahi | har page ki photo dekhi (1180 se 1900 width). **Test likhe hain, chalaye nahi** (`tests/test_gui_layout.py`) |
+| + | Folder kahin aur le jaane par bani hui videos mil jaati hain (`library.load_state` naam se `output\` mein dhoondhta hai) | commit nahi | 8 asli reels par dekha: 8 mili; test pass (23 Dec, `tests/test_home.py`) |
+| + | **UI safai** (`docs/specs/2026-12-22-ui-cleanup-design.md`): Write scripts mein do tab ("Copy prompt" button pehle kabhi dikhta hi nahi tha), Studio mein covers ki gallery, Recent se Studio reel seedha Studio mein, neeche ki patti kaam na ho to patli, Settings mein awaazon ke naam | commit nahi | har page ki photo dekhi (1180 se 1900 width). test pass (23 Dec, `tests/test_gui_layout.py`) |
 | + | New reel: lamba title ab "Faceless / Raw footage" switch ko nahi dabata | commit nahi | test: 1360 aur 1180 width |
-| + | Security: reel ke folder mein padi `node.bat` / `node.exe` ab nahi chalti (`project.hf_env`) | commit nahi | **fix ke baad test nahi chalaya** (Rohan baad mein karega). Baaki security review adhoora |
-| + | **MCP server** (`mcp_server.py`) dobara likha: pehle chalta hi nahi tha (`mcp` library install nahi thi, ab hai). Naye: Studio reel (sounds, prepare, look, render), apni recording sunna, chuni hui reel banana, Stop. Upload ka tool jaan-boojh kar nahi. ClipCrop ke andar wala Claude ise nahi chalata | commit nahi | **test likhe hain, chalaye nahi** (`tests/test_mcp_server.py`) |
+| + | Security: reel ke folder mein padi `node.bat` / `node.exe` ab nahi chalti (`project.hf_env`) | commit nahi | test pass (23 Dec). Review ka baaki hissa ghar par hua, neeche "Security review" |
+| + | **MCP server** (`mcp_server.py`) dobara likha: pehle chalta hi nahi tha (`mcp` library install nahi thi, ab hai). Naye: Studio reel (sounds, prepare, look, render), apni recording sunna, chuni hui reel banana, Stop. Upload ka tool jaan-boojh kar nahi. ClipCrop ke andar wala Claude ise nahi chalata | commit nahi | test pass (23 Dec, `tests/test_mcp_server.py`) |
 | + | Theme khulte hi app ke rang mita deta tha (saare pages) | commit nahi | test; 8 page + 3 pop-up jaanche |
 | + | Speech model (large-v3-turbo) download ho gaya; 14 s ki recording sunne mein ~30 s | — | asli |
 | + | Draft render nahi banaya: naapa, normal 21 s aur draft 23 s, koi fayda nahi | — | asli renders |
@@ -117,14 +133,89 @@ UPI, Courier OTP aur WhatsApp blue tick: ek reel mein 2-3 log. **Ek ek karke ban
 | Render shuru hone ke baad kiya sudhaar us video mein nahi aata | Pehle sudhaar, phir render |
 | Line badalne par purani spelling boli jaati | Line badalte hi uski `say` hat jaati hai |
 
+### Office PC par upgrade set up (23 Dec 2026)
+
+- Ghar wala code GitHub ki zip (`ClipCrop-main`) se office ke folder `C:\Users\orcas\Downloads\ClipCrop-studio\ClipCrop-studio` mein aaya. Kal raat ki zip se milaya: 45 nayi, 34 badli files, koi file gayi nahi. Yahan ki 8 scripts aur unki videos waisi hi hain.
+- Ghar ki reels yahan nahi aayi: `data\`, `studio\`, `output\` git mein nahi jaate.
+- Desktop ka ClipCrop icon `Downloads\ClipCrop-main` kholta tha (khaali copy). Ab asli folder kholta hai.
+- Yahan tests nahi chalaye (ghar par 449 pass, 4 fail). Is PC ke git mein aaj ka kaam commit nahi hai, aur iske purane commit number GitHub se alag hain.
+
+### Hinglish awaaz: robot jaisi aur dheemi (23 Dec 2026, office)
+
+- **Wajah (8 Studio reels naapi):** har line ke baad awaaz service 1-1.7 s chup chhodti hai, yaani reel ka 32-46%. Use dhakne ke liye AI ne kuch reels mein speed +45-50% ki, jisse awaaz dabi hui lagti thi. Aur Roman spelling galat padhi jaati hai.
+- **Fix:** Edge awaaz ki chup ab har nayi reel mein kat-ti hai (`tts.make_voice`, style key `tight`). Wahi 4 lines: 13.0 s se 9.2 s. Pehle ye sirf kai awaazon wali reel mein tha.
+- Purani Studio reel mein line badalne par uski chup waisi hi rehti hai (`project._remake_voice`), warna baaki scenes chhote hokar animation kat jaati.
+- **AI ke niyam (`AGENTS.md`, MCP):** Hinglish mein hamesha `say` (Devanagari), speed +15%, kabhi +20% se upar nahi. "Copy a prompt" ab Hinglish ke liye Hindi awaaz maangta hai (`say` nahi, kyunki shabd ginti galat ho to reel ruk jaati hai).
+- Tests: awaaz, MCP, Studio project, `.clcp`: 105 pass. Poora suite nahi chalaya.
+- **Rohan ko chunna hai:** `output\voice-samples\` mein 5 namoone (abhi jaisi, Madhur, Andrew, Brian, Prabhat).
+- Rohan ko Madhur in fixes ke baad bhi robot lagi (reel d93555d77a): awaaz hi badalni hai. `claude-reel-*.mp3` namoone bhi wahin. Speech engine ne Brian ke shabd Andrew se behtar samjhe.
+- Agla kadam, Rohan ke haan par: Gemini TTS (Hindi, muft tier, API key chahiye). Kokoro (PC par, muft) ek Hindi test mein robotic nikla.
+- **Make with AI mein Voice ki list** (Listen button ke saath): AI chooses, Madhur, Swara, Brian, Andrew, Ava, Emma. Chuni hui awaaz ClipCrop khud har script mein daalta hai (`CLIPCROP_VOICE`, `library.parse_pasted`), AI kuch bhi likhe. Yaad rehti hai (`ai_voice`). Guy, Prabhat, Neerja list mein nahi: Devanagari par unki awaaz khaali aati hai.
+- Tests: aas-paas ke pass. Is PC par bhi ab wahi 3 Settings wale fail hain (Piper install hai), aur Tutorial wala tab jab PC busy ho.
+- **Voice ki list mein download ki hui awaazein bhi** (Rohan ne kaha: jo bhi download ho, aa jaaye): list kholte hi `tools\piper\` dekhti hai. Awaaz delete ho jaaye to "AI chooses". Pehle sirf online thi. English wali (Ryan) Hinglish line nahi bol sakti: wahan offline Hindi awaaz lagti hai, wo na ho to online wali (`style.effective`).
+- Theek hua: Priyamvada chuni ho aur Pratham install na ho to awaaz chupchaap online ho jaati thi.
+- Content plan: Rohan ka apna, coding channel, 28 Dec se 22 Jan, 12 reels (Mon, Wed, Fri): `inbox\content-plan-2027-01.md`. Sab ka ek hi format, Rohan ne 23 Dec ko chuna: pixel game, `docs\studio\pixel-game\README.md` (35 second tak, awaaz 1.2 guna). Pehli reel Two Sum ban gayi (34.6 second): `output\20261223_3dd0e36940.mp4`, project `studio\2026-12-23-3dd0e36940`. Rohan ne dusra style maanga: wahi script pixel game look mein, `output\20261223_7f71183a1b.mp4`, project `studio\2026-12-23-7f71183a1b`, format `docs\studio\pixel-game\README.md`. Rohan ne pixel game chuna. Reel 2 (OTP wait) usi mein bani: `output\20261223_d3e4c955d4.mp4`, project `studio\2026-12-23-d3e4c955d4`, script `docs\studio\pixel-game\otp_wait.py`; Rohan ki raay baaki.
+- Studio ka Log: text ab safed (`page.html`), FAILED laal hi hai.
+
+### Installer aur Videos page (23 Dec 2026, office)
+
+- **Installer:** `ClipCrop.bat installer` -> `releases\ClipCrop_Setup_1.0.0.exe` (27 MB). Apna Python saath laata hai, admin nahi maangta, Start menu, desktop icon, `.clcp` double click, uninstall. Banata hai `installer\build.py`, `installer\clipcrop.iss` (naya version: sirf number badhao). Inno Setup `tools\innosetup` mein hai, PC par install nahi.
+- Installed app `C:\Users\<naam>\AppData\Local\Programs\ClipCrop` mein, uski reels aur settings `C:\Users\<naam>\ClipCrop` mein. Uninstall par reels rehti hain.
+- **Settings → Folders → Bring in an older ClipCrop folder** (`core\bring.py`): purane folder se reels, settings, keys, downloads copy. Purana folder waisa hi rehta hai; dobara dabao to sirf nayi cheezein aati hain.
+- **Videos page** (`gui\page_videos.py`, `assets\player.html`): saari bani videos, app ke andar hi chalti hain. Open a video: PC ki koi bhi video. Batch aur New reel ka Play bhi yahin. Edit this reel: reel Studio / New reel mein.
+- **Jaancha (sach mein install karke, phir uninstall):** 9 page, player, ek reel, AI ke commands, `pip` se package, 966 MB ka Bring in, Studio reel render, purane par update. Paas ke tests pass; poora suite nahi chalaya. Kisi doosre PC par abhi nahi chalaya.
+- Setup file aakhri baar 23 Dec 17:46 par bani, neeche wale Delete fix ke saath. Us aakhri file ko install karke nahi dekha; upar wali jaanch usse pehle ki file par hai.
+- Theek hua: `docs\studio` ke andar folder aane se installed app mein AI shuru hi nahi hota tha (`paths.for_the_ai`).
+- **Delete:** Batch se delete ki hui Studio reel Studio page par dikhti rehti thi (sirf list se hatti thi). Ab Batch ka delete aur Studio page ka naya bin button dono reel ka `studio\` folder Recycle Bin mein bhejte hain (`StudioPage.remove`, `server.delete`). Bani video `output\` mein rehti hai. Jis reel par AI kaam kar raha ho wo delete nahi hoti. Tests: `tests/test_studio_delete.py`, 5 pass; reel ki ek copy asli preview chalte hue bhi delete karke dekhi.
+- Channel ka format ab `inbox\CHANNEL.md` mein (AGENTS.md mein nahi), taaki kisi aur ke ClipCrop mein na jaaye. Installer AI ki files se Rohan ka naam bhi hata deta hai.
+
+### Reel: Claude Backlog Runner (23 Dec 2026, office)
+
+- `studio\2026-12-23-d93555d77a` (34 s, 7 scenes), look Line-Art Cutaway. Script: `inbox\2026-12-23-claude-backlog-runner.json`.
+- Poori machine ek 3D model hai: `assets\machine.js`. Har scene ka apna camera aur labels hain. Ban gayi: `output\20261223_d93555d77a.mp4`.
+
+### Reel: voice test, hard Hindi shabd (23 Dec 2026, office)
+
+- `studio\2026-12-23-1dcc6536bb` (31.6 s, 8 scenes), awaaz Pratham. Rohan ne kaha koi animation nahi: har scene ek ruki hui tasveer hai. Music aur sound effects bhi nahi, taaki awaaz saaf sunai de. Script: `inbox\2026-12-23-voice-test-hard-hindi.json`. Ban gayi: `output\20261223_1dcc6536bb.mp4`.
+- 17+ akshar ka shabd (Kinkartavyavimoodh) 84 px caption mein screen se bahar jaata hai. Is reel mein `"caption_size": 56` se theek kiya; ClipCrop ka code nahi badla.
+
+### Reel: Git, project ka camera (23 Dec 2026)
+
+- `studio\2026-12-23-e6e3b8e589` (31 s, 8 scenes), look Liminal Found Footage (Rohan ne chuna, isliye pixel game nahi). Awaaz Pratham +42%. Script: `inbox\2026-12-23-git-recording.json`.
+- Poora office ek 3D jagah hai: `assets\tape.js` (light aur VHS ka code Lemo-Opuscar ke demo se, MIT). Har scene ka apna camera aur time hai. Ban gayi: `output\20261223_e6e3b8e589.mp4` (18:01).
+- Content plan ki 12 reels mein ye nahi hai.
+
+### Edit footage: apni clips do, AI edit kare (24 Dec 2026, office)
+
+Naya alag page. Purane pages aur editor waise hi hain. Design: [docs/specs/2026-12-24-edit-my-footage-design.md](docs/specs/2026-12-24-edit-my-footage-design.md), AI ki guide: `docs\studio\FOOTAGE.md`.
+
+- **Edit my video:** template (8 taiyaar) + music + raw clips. ClipCrop clips naapta hai (hilna, dhundhla, andhera, awaaz) aur music ke beat nikaalta hai; AI sirf ek `edit.json` likhta hai; ClipCrop video banata hai; AI har shot ki tasveer dekh kar sudharta hai.
+- **Study a style:** pasand ki video do, AI uske cuts, rhythm, rang aur text samajh kar template bana deta hai.
+- **Change it with AI:** bani hui video chuno, likho kya badalna hai.
+- **Asli runs:** Antigravity se poora raasta (style seekhna, phir usi template se 14.5 s, 19 shots ki video, 3 minute se kam, khud ek baar sudhari); Claude (Sonnet) se nayi video aur ek badlav. Test clips Wikimedia Commons ki thi, Rohan ki nahi. Namoona: `output\SAMPLE_edit_footage.mp4` (post mat karna: clips doosron ki hain).
+- **Asli run mein mili aur theek hui galtiyan:** photo ke baad ke shots gayab ho jaate the; HDR clip zyada dark; title halka aur chhota; Antigravity ka sandbox `AppData` mein likh nahi sakta, isliye working files ab `data\footage` mein; AI ka `progress.md` mein likhna (guide mein mana kiya).
+- **Isme nahi hai:** map animation, sound effects, split screen, bolne ke captions, link se reference video (file deni hai).
+- **Test nahi hua:** Rohan ke phone ki asli clips (HDR sirf banayi hui clip se), `footage-hear`, poora suite.
+- **Study a style ab poochta hai (25 Dec 2026):** video chunne ke baad ek chhoti window: kya study karna hai (cuts, colours, text...) aur apne shabdon mein ek line. Khaali = sab kuch. Asli AI se abhi nahi chalaya.
+- **Template dekhna, badalna, hatana (25 Dec 2026):** "View or edit" button ya template par double click (`gui\template_window.py`). Apne template badal aur hata sakte ho; ClipCrop ke 8 taiyaar template badlo to apni copy banti hai. Bani hui videos par asar nahi.
+- **Coded reel ka purana path (25 Dec 2026):** `config.yaml` se doosre PC ke path hataye. HyperFrames ab `tools\hyperframes` se milta hai; `hf_reel_v2` project is PC par nahi hai.
+
 ## Baaki hai
 
 | # | Kaam | Kyun |
 |---|------|------|
 | 1 | "Coded reel" page: filhaal rakhna hai | Rohan ne kaha (2026-12-22); baad mein dobara dekhna |
 | 2 | Internet sach mein band karke render karna | ek reel ke render mein bahar ka koi connection nahi dikha; internet band karke test nahi hua. 3 purani reels (5ab7c6719b, 607ec8f305, d0231139ac) GSAP internet se leti hain, unhe net chahiye |
-| 3 | Installer banana, code signing (paid), GSAP / Edge voice / Lemo-Opuscar se ijazat poochna | [PACKAGING](docs/PACKAGING.md); Rohan ne kaha installer abhi nahi |
+| 3 | Doosron ko dene se pehle: code signing (paid), GSAP / Edge voice / Lemo-Opuscar se ijazat poochna, ek khaali PC par installer chalana | [PACKAGING](docs/PACKAGING.md) |
 | 4 | Alag reviewer se code review | abhi banane wale ne khud kiya hai |
+| 5 | D: backup mein daalna (23-25 Dec ka kaam 25 Dec 2026 ko commit ho gaya, push nahi) | Rohan ke haan par. GitHub par sirf tab jab wo alag se kahe |
+| 6 | Setup file se is PC par sach mein install karna | Rohan karega. Uske baad Settings → Folders → Bring in an older ClipCrop folder |
+| 7 | 14 purani Studio reels ke folder hatana | Batch se delete ho chuki hain, par folder `studio\` mein hain, isliye Studio mein dikhti hain. Studio page ke bin button se, ya Rohan ke haan par sab ek saath Recycle Bin mein |
+| 8 | Poora test suite | office ke 23 Dec wale badlav par sirf paas ke tests chale |
+| 9 | 4 purane fail tests theek karna | 3 Settings wale maante hain ki Piper install nahi hai; 1 Tutorial wala PC busy ho to girta hai |
+| 11 | "Edit footage" ko Rohan ki asli travel clips se chalana | abhi tak doosron ki clips se hi chala hai |
+| 12 | Naya setup file (1.1.0) | 1.0.0 mein "Edit footage" nahi hai. Rohan ke haan par |
+| 10 | Reel 3: "90 LeetCode" (1 Jan) | Rohan ki asli kahani chahiye: kitne problems, kya galti thi, kya badla. Wo kahe to pehle Valid Parentheses (4 Jan) |
 
 ## Dhyan dene wali baatein
 
@@ -136,5 +227,5 @@ UPI, Courier OTP aur WhatsApp blue tick: ek reel mein 2-3 log. **Ek ek karke ban
 - **Sab local rakhna hai (Rohan ne kaha, 2026-12-22):** GitHub par kuch nahi daalna, push nahi karna. Commit sirf jab Rohan kahe (pehla: 23 Dec 2026, isi PC par), aur usme Claude ka naam nahi. Kaam ka hisaab sirf is file mein likhna hai. **23 Dec 2026:** Rohan ne software push karne ko kaha (videos nahi): GitHub ki nayi branch `studio-2026-12-23`, ek hi commit mein, wahan ki `studio` branch ke upar. Aage bhi push sirf jab Rohan kahe; repo public hai.
 - Test script mein `paths.OUTPUT` badalna kaafi nahi: `config.load_config()` use wapas asli `output\` kar deta hai. `paths.apply` bhi band karo.
 - HyperFrames 0.10.59 par hi rakhna: `editor\` isi version se bana hai.
-- Tests: `.venv\Scripts\python -m pytest -q` → 397 pass (22 Dec). Uske baad ke badlav (button, `node.bat`, MCP, UI) par test abhi nahi chalaye: Rohan ne baad mein karne ko kaha.
+- Tests: `.venv\Scripts\python -m pytest -q`. Poora suite aakhri baar ghar par chala (23 Dec): 449 pass, 4 fail ("Baaki hai" ka number 9). Uske baad office mein sirf paas ke tests.
 - **Screen par kuch nahi kholna (Rohan ne kaha, 2026-12-22):** koi reel, folder ya window apne aap mat kholo ya chalao. Sirf file ka path batao.

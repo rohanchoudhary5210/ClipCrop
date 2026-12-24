@@ -18,6 +18,12 @@
   python cli.py studio-look <studio folder>   check a Studio reel and photograph every scene
   python cli.py sounds            the music and sound effects a Studio reel can use
   python cli.py hear <recording>  what is said in a recording, and how to write a Studio script from it
+  Edit footage (docs/studio/FOOTAGE.md): <folder> is the one ClipCrop made for that video
+  python cli.py footage-zoom <folder> <clip> <from> <to>   bigger pictures of a part of a clip
+  python cli.py footage-hear <folder> <clip>               what is said in a clip, and when
+  python cli.py footage-music <music file>                 its beats and loud parts
+  python cli.py footage-make <folder>                      make the video of its edit.json
+  python cli.py style-keep <folder>                        keep a studied style as a template
 """
 import os
 import sys
@@ -109,3 +115,29 @@ if cmd == "sounds":
 if cmd == "studio-render":
     from core.studio import project
     print(project.finish(sys.argv[2]))
+
+if cmd.startswith("footage-") or cmd == "style-keep":
+    from core import paths
+    from core.footage import edit, jobs, media, plan, study
+    from core.raw.transcribe import NoSpeech, SpeechEngineMissing
+    sys.stdout.reconfigure(encoding="utf-8")
+    arg = sys.argv[2:]
+    try:
+        if cmd == "footage-zoom":
+            print(media.zoom(jobs.clip(arg[0], arg[1]), float(arg[2]), float(arg[3]), arg[0], f"zoom-{int(arg[1])}-"))
+        if cmd == "footage-hear":
+            from core.raw.cache import words_for
+            print(jobs.said(words_for(jobs.clip(arg[0], arg[1]))))
+        if cmd == "footage-music":
+            print(jobs.music(paths.full(arg[0])))
+        if cmd == "footage-make":
+            got = edit.make(arg[0], log=lambda m: print(m, flush=True))
+            print(f"Video: {got['video']} ({got['seconds']:.1f} s)")
+            print("\n".join(["Worth a look:"] + got["notes"]) if got["notes"] else "Nothing is shown twice.")
+            print("Now look at every shot in it:", ", ".join(got["pictures"]))
+        if cmd == "style-keep":
+            print("Kept as the template", study.keep(arg[0])["name"])
+    except plan.Wrong as e:
+        sys.exit(f"The plan can't work yet:\n{e}")
+    except (RuntimeError, OSError, ValueError, IndexError, NoSpeech, SpeechEngineMissing) as e:
+        sys.exit(f"{type(e).__name__}: {e}")

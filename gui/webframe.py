@@ -26,6 +26,8 @@ class WebFrame(tk.Frame):
         self._uri, self.view = Uri, WebView2()
         props = CoreWebView2CreationProperties()
         props.UserDataFolder = os.path.join(paths.APPDATA, "webview")
+        props.AdditionalBrowserArguments = "--autoplay-policy=no-user-gesture-required"  # the click was in Tk; the same for every
+        # page area, they share that folder
         self.view.CreationProperties = props
         self.view.CoreWebView2InitializationCompleted += lambda s, e: None if e.IsSuccess else failed()
         self.update_idletasks()

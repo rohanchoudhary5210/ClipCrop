@@ -4,7 +4,7 @@ import os
 import threading
 import time
 
-from .. import ai_agent, paths
+from .. import ai_agent, library, paths
 from . import captions as captions_layer
 from . import clcp, editable, project, undo
 from . import recording as recording_layer
@@ -17,8 +17,8 @@ _apart = set()  # old reels opened on their own: a run making new reels must not
 
 class Session:
     def __init__(self, agent, request, live, fast=False, captions=False, recording=None, model="", effort="",
-                 tidy=True):
-        self.model, self.effort, self.tidy = model, effort, tidy
+                 tidy=True, voice=""):
+        self.model, self.effort, self.tidy, self.voice = model, effort, tidy, voice
         self.agent, self.request, self.live, self.fast = agent, request, live, fast
         self.captions, self.recording = captions, recording
         self.state, self.log, self.history = "new", [], []
@@ -172,6 +172,8 @@ class Session:
         env = {}
         if self.captions:
             env[captions_layer.ENV] = "1"
+        if self.voice:
+            env[library.VOICE_ENV] = self.voice
         if self.recording:
             env[recording_layer.ENV] = self.recording
             if not self.tidy:

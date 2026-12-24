@@ -10,6 +10,7 @@ rem    ClipCrop.bat make      make all new reels only
 rem    ClipCrop.bat debug     open the app with a console that shows errors
 rem    ClipCrop.bat share     create ClipCrop_Share.zip    (small, other PC installs itself)
 rem    ClipCrop.bat release   create ClipCrop.zip (clean: ClipCrop.exe + first-time setup .bat)
+rem    ClipCrop.bat installer create ClipCrop_Setup_<version>.exe (a normal Windows app: Start menu, uninstall)
 rem    ClipCrop.bat setup     force re-check / reinstall everything
 rem ============================================================
 setlocal
@@ -117,6 +118,7 @@ if /i "%MODE%"=="auto"     (.venv\Scripts\python cli.py all  >> autorun.log 2>&1
 if /i "%MODE%"=="make"     (.venv\Scripts\python cli.py make & pause & exit /b)
 if /i "%MODE%"=="debug"    (.venv\Scripts\python app.py & pause & exit /b)
 if /i "%MODE%"=="release"  goto release
+if /i "%MODE%"=="installer" (.venv\Scripts\python -B installer\build.py & pause & exit /b)
 start "" .venv\Scripts\pythonw app.py
 exit /b 0
 

@@ -3,11 +3,8 @@ import os
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from core import config, coded_reel as cr
+from core import config, coded_reel as cr, downloads
 from .widgets import C, FM, Btn, Card, label, text_box
-
-DEFAULT_HF = os.path.expandvars(r"%USERPROFILE%\.gemini\antigravity\brain\d78b3b81-9fa4-4724-881f-3e56b5fc8a8f"
-                                r"\scratch\hf_tool\node_modules\.bin\hyperframes.cmd")
 
 
 class CodedPage(tk.Frame):
@@ -16,7 +13,7 @@ class CodedPage(tk.Frame):
         self.app = app
         st = app.cfg.setdefault("coded_reel", {})
         self.project = tk.StringVar(value=st.get("project", ""))
-        self.hf = tk.StringVar(value=st.get("hyperframes", DEFAULT_HF))
+        self.hf = tk.StringVar(value=st.get("hyperframes") or downloads.node_tool("hyperframes"))
         self.out = tk.StringVar(value=st.get("output", ""))
         self.gpu = tk.BooleanVar(value=st.get("gpu", True))
         self.scenes, self.els, self.img = [], [], None

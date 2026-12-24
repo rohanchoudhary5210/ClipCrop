@@ -11,6 +11,11 @@ from . import paths
 if sys.platform == "win32":
     import ctypes
     import winreg
+    from ctypes import wintypes
+
+    class _FileOp(ctypes.Structure):  # SHFILEOPSTRUCTW
+        _fields_ = [("hwnd", wintypes.HWND), ("wFunc", wintypes.UINT), ("pFrom", wintypes.LPCWSTR), ("pTo", wintypes.LPCWSTR),
+                    ("fFlags", ctypes.c_ushort), ("aborted", wintypes.BOOL), ("maps", ctypes.c_void_p), ("title", wintypes.LPCWSTR)]
 
 CLASSES = "Software\\Classes"
 KIND = "ClipCrop.Reel"
@@ -62,6 +67,14 @@ def _delete(path):
 
 def _tell_windows():
     ctypes.windll.shell32.SHChangeNotify(0x08000000, 0, None, None)  # file types changed: show the new icon
+
+
+def recycle(path):
+    """Move a file or folder to the Recycle Bin, without a question. While something in it is in use nothing moves: OSError."""
+    op = _FileOp(wFunc=3, pFrom=os.path.abspath(path) + "\0", fFlags=0x40 | 0x10 | 0x4 | 0x400)  # delete; undo, silent
+    failed = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+    if failed or op.aborted:
+        raise OSError(f"Windows can't delete {path} (error {failed}). Is it open in another program?")
 
 
 # ---- one window ----

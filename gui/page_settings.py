@@ -4,7 +4,7 @@ import re
 import sys
 import threading
 import tkinter as tk
-from tkinter import filedialog, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from core import ai_agent, config, downloads, ff, paths, style, tts, uploader, visuals, winopen
 from .common import SIZES, rate_to_int
@@ -21,7 +21,7 @@ QUALITY_NOTES = {
             "Recommended for posting - Instagram/Facebook re-compress, so a better source looks better.",
 }
 EN_VOICES = {v: name for v, name in EDGE_VOICES if not v.startswith("hi-")}
-HI_VOICES = {v: name for v, name in EDGE_VOICES if v.startswith("hi-")}
+HI_VOICES = {v: name for v, name in EDGE_VOICES if style.speaks_hindi(v)}
 PIPER_VOICES = {f"tools/piper/{v}.onnx": f"{name} · {desc}" for v, (name, _, desc) in downloads.VOICES.items()}
 AUTO_SAVED = "Default style for new reels. Changes are saved automatically."
 
@@ -114,6 +114,12 @@ class SettingsPage(tk.Frame):
         Btn(b, "Clear temporary files", self.clear_temp, small=True, icon="delete").pack(side="left")
         self.temp_lbl = label(b, "", muted=True, size=9)
         self.temp_lbl.pack(side="left", padx=8)
+        b = tk.Frame(p, bg=C["card"])
+        b.pack(anchor="w", pady=(8, 0))
+        self.bring_btn = Btn(b, "Bring in an older ClipCrop folder", self.bring, small=True, icon="folder")
+        self.bring_btn.pack(side="left")
+        self.bring_lbl = label(b, "Copies its reels, settings and downloads. The older folder stays as it is.", muted=True, size=9)
+        self.bring_lbl.pack(side="left", padx=8)
 
         # Voice
         p = self._head("Voice", "Who reads your script out loud.")
@@ -357,6 +363,30 @@ class SettingsPage(tk.Frame):
         self.app._thumbs.clear()
         self.temp_lbl.configure(text=f"Freed {size / 1e6:.0f} MB")
 
+    def bring(self):
+        from core import bring
+        if self.app.busy or self.app.pages["prompt"].running():
+            self.bring_lbl.configure(text="A reel is being made: try again when it is finished")
+            return
+        old = filedialog.askdirectory(title="The older ClipCrop folder", mustexist=True)
+        if not old:
+            return
+        self.bring_btn.enable(False)
+        say = lambda f, text: self.app.call(lambda: self.bring_lbl.configure(text=text))
+
+        def work():
+            try:
+                n = bring.bring(old, say)
+                self.app.call(lambda: self._brought(n))
+            except (OSError, ValueError) as e:
+                text = str(e)
+                self.app.call(lambda: (self.bring_btn.enable(True), self.bring_lbl.configure(text=text)))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _brought(self, n):
+        messagebox.showinfo("ClipCrop", f"Done: {n} new reels and scripts. ClipCrop now closes and opens again.")
+        self.app.restart()
+
     def double_click(self):
         (winopen.unregister if winopen.registered() else winopen.register)()
         self._paint_double_click()
@@ -482,8 +512,8 @@ class SettingsPage(tk.Frame):
     # ---------- tests ----------
     def test_voice(self, hindi):
         self.save()
-        text = "नमस्ते! आपकी रील्स ऐसी सुनाई देंगी। और वीडियो के लिए फॉलो करें।" if hindi else \
-            "Hi! This is how your reels will sound. Follow for more."
+        text = tts.HINDI_SAMPLE if hindi else \
+            tts.ENGLISH_SAMPLE
         cfg = style.effective({"hook": text}, self.app.cfg)  # the voice a reel with these words gets
         voice = {"edge": cfg["voice"], "sapi": "the Windows voice"}.get(cfg["tts_engine"], os.path.basename(cfg["piper_model"]))
         self.voice_out.configure(text="Making a voice sample…", fg=C["amber"])

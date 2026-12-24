@@ -215,3 +215,9 @@ def test_the_last_choice_counts_while_that_ai_is_installed(monkeypatch):
 def test_claude_inside_clipcrop_leaves_the_mcp_server_alone():
     cmd = ai_agent.command("claude", "claude.exe", "x")
     assert "mcp__clipcrop" in cmd[cmd.index("--disallowedTools"):]
+
+
+def test_footage_and_style_prompts_name_the_guide_and_the_folder():
+    for studio, command in (("footage", "footage-make"), ("style", "style-keep")):
+        p = ai_agent.prompt("data\\edits\\x", False, studio)
+        assert "FOOTAGE.md" in p and "data\\edits\\x" in p and command in p and "don't upload" in p and "inbox" not in p

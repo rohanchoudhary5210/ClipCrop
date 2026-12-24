@@ -35,6 +35,7 @@ DEFAULTS = {
     "quality": "best",               # standard | high | best
     "fps": 30,
     "ai": {"agent": "", "model": "", "effort": ""},  # the last choice; "" = the AI tool's own setting
+    "ai_voice": "",                  # the Edge voice of the reels the AI makes; "" = the AI chooses
     "upload": {
         "mode": "manual",            # schedule | publish_now | manual
         "post_times": ["13:00", "19:30"],

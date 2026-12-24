@@ -31,7 +31,8 @@ STEPS = [
          lambda app: app.pages["prompt"].mode_switch),
     Step("prompt", "AI voice",
          "Type what you want, for example \"2 Hinglish reels about space\". Tick Studio reel below it for the best "
-         "animation, and to be able to change the reel afterwards.\n\nThen press Make with AI.",
+         "animation, and to be able to change the reel afterwards.\n\nVoice, above, is who speaks: Listen plays a sample.\n\n"
+         "Then press Make with AI.",
          lambda app: app.pages["prompt"].request_box),
     Step("prompt", "My face and voice",
          "Choose one phone video of you talking, 20 to 35 seconds long. Hold the phone upright, keep your face in the "
@@ -50,6 +51,10 @@ STEPS = [
          "•  Finish makes the video again, with a .clcp file next to it. Open a file (top right) opens such a file, "
          "also one somebody sent you.",
          lambda app: app.pages["studio"].rows, big=True),
+    Step("footage", "Edit your own clips",
+         "For a trip or a day out: pick a template, add your clips and pick the music. The AI chooses the best moments and cuts them "
+         "on the beat.\n\nSaw a video whose style you like? Study a style takes it apart and keeps the style here as a template.",
+         lambda app: app.pages["footage"].strip),
     Step("create", "Make one yourself",
          "Prefer to do it by hand? Click a frame and type what is said in that part: the hook, the lines, the ending. "
          "The Look panel sets voice, music and captions.",
@@ -62,6 +67,10 @@ STEPS = [
          "Every script is listed here, with its video. Tick a few and press Make selected to make them in one go.\n\n"
          "Nothing is posted by itself: that needs Facebook set up in Settings, and you pressing Upload or schedule.",
          lambda app: app.pages["batch"].body, big=True),
+    Step("videos", "Watch your videos",
+         "Every finished video is here, the newest first. A click plays it inside ClipCrop.\n\n"
+         "Open a video (top right) plays any other video from this PC. Edit this reel shows up when ClipCrop can change it.",
+         lambda app: app.pages["videos"].covers, big=True),
     Step("settings", "Settings",
          "Voice, captions, folders and keys. What you change is saved by itself.\n\n"
          "Check setup, at the top right, shows if anything is missing on this PC.",

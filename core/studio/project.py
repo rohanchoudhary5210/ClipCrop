@@ -209,7 +209,7 @@ def prepare(item, cfg, log=print):
     else:
         library.import_items([item])
     library.set_state(sid, status="studio")
-    script = dict(item, id=sid)
+    script = dict(item, id=sid, style=dict(item.get("style") or {}, tight=True))  # see _remake_voice
     folder = os.path.join(paths.STUDIO, f"{datetime.date.today().isoformat()}-{sid}")
     os.makedirs(os.path.join(folder, "compositions"), exist_ok=True)
     face_file = os.path.join(folder, "face.mp4")
@@ -330,6 +330,8 @@ def _not_recorded(script, cfg):
 def _remake_voice(folder, script, old, cfg, log):
     """Speak the script again and fit the project's times to it. Only times change in the HTML files, and nothing
     changes when the voice can't be made (e.g. no internet)."""
+    # a reel from before the silence was cut keeps it: its scenes were animated for that length
+    cfg = dict(cfg, tight=bool((script.get("style") or {}).get("voices")))
     parts = reel_render.line_timings(script, cfg, {}, log=log, voice_out=os.path.join(folder, "voice.wav"))
     _write_json(os.path.join(folder, "script.json"), script)
     _write_json(os.path.join(folder, "timings.json"), parts)

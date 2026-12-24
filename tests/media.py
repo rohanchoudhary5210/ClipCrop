@@ -17,7 +17,7 @@ def require_tool(name):
     return ff.find(name)
 
 # Alternate dark and light so every colour change is a strong luma change for scene detection.
-_COLORS = ["navy", "white", "black", "yellow", "darkred", "lightgray"]
+_COLORS = ["navy", "white", "black", "yellow", "darkred", "lightgrey"]
 
 
 def make_clip(

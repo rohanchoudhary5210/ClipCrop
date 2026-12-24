@@ -31,11 +31,15 @@ def _ghost(kind):
     return sorted(out, key=lambda x: x[1])
 
 
+def music():
+    """[(file, what it is like)]"""
+    return _own(paths.MUSIC) + _ghost("music") + [(p, "beat, " + os.path.basename(p)[:-4].replace("-", " "))
+                                                  for p, _ in _own(os.path.join(paths.TOOLS, "shotcraft", "assets", "audio", "bgm"))]
+
+
 def listing():
     shot = os.path.join(paths.TOOLS, "shotcraft")
-    groups = {"MUSIC (put one in the script's style: \"music\")": _own(paths.MUSIC) + _ghost("music")
-              + [(p, "beat, " + os.path.basename(p)[:-4].replace("-", " "))
-                 for p, _ in _own(os.path.join(shot, "assets", "audio", "bgm"))],
+    groups = {"MUSIC (put one in the script's style: \"music\")": music(),
               "SOUND EFFECTS (copy into the project's assets)": _own(paths.SOUNDS) + _ghost("sfx")
               + [(p, os.path.basename(p)[:-4].replace("-", " "))
                  for p, _ in _own(os.path.join(shot, "template", "public", "audio"))]}

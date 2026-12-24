@@ -1,4 +1,6 @@
-# ClipCrop ko packaged app banane se pehle
+# ClipCrop: packaged app
+
+**Installer ban gaya (23 Dec 2026):** `ClipCrop.bat installer` -> `releases\ClipCrop_Setup_<version>.exe`. Banane wali files `installer\build.py` aur `installer\clipcrop.iss`, version number `clipcrop.iss` mein. Neeche ke 1 se 4 ho gaye; 5 (certificate) baaki. **Doosron ko dene se pehle** neeche ki "Poochna hai" wali cheezein dekho.
 
 Jaanch: 2026-12-22. Ye maine licences padh kar likha hai, **kanooni salah nahi hai**. Paise lekar bechne se pehle "Poochna hai" wali cheezein un companies se poochni chahiye.
 
@@ -7,7 +9,7 @@ Jaanch: 2026-12-22. Ye maine licences padh kar likha hai, **kanooni salah nahi h
 1. Program ke folder mein `installed` naam ki khaali file rakhni hai. Tab ClipCrop settings, reels aur downloads `C:\Users\<naam>\ClipCrop` mein rakhta hai aur program ke folder mein kuch nahi likhta (`core/paths.py`, HOME). Bina is file ke sab pehle jaisa hai.
 2. Python aur code (`.py`) saath mein rakhna hai. Ek akeli `.exe` (`ClipCrop.bat release`) mein AI se reel banana nahi chalega, kyunki AI `cli.py` ko Python se chalata hai.
 3. `.clcp` par double click: `core/winopen.py` ka `register()` chalana hai, uninstall par `unregister()`.
-4. Purane ClipCrop se aane par `data\`, `studio\`, `output\`, `config.yaml` wagairah naye folder mein copy karne honge.
+4. Purane ClipCrop se aane par `data\`, `studio\`, `output\`, `config.yaml` wagairah naye folder mein copy hote hain: Settings → Folders → Bring in an older ClipCrop folder (`core/bring.py`).
 5. "Unknown publisher" ki warning hatane ke liye code signing certificate kharidna padta hai.
 
 ## App ke andar jo jaata hai
@@ -16,6 +18,8 @@ Jaanch: 2026-12-22. Ye maine licences padh kar likha hai, **kanooni salah nahi h
 |---|---|---|
 | HyperFrames ka editor (`core/studio/editor`, humara badla hua) | Apache-2.0; andar mediabunny MPL-2.0 | Haan. `editor/LICENSE`, `editor/CREDITS.md` saath dena aur likhna ki humne badla hai |
 | GSAP (`gsap.min.js`) | GSAP Standard "No Charge" (Webflow) | **Poochna hai.** Muft hai, lekin bina code ke animation banane wale tools mein mana hai agar wo Webflow ke animation builder se muqabla karein. ClipCrop ka editor is line ke paas hai |
+| Python 3.14 | PSF | Haan, licence text saath hai |
+| Inno Setup (sirf installer banata hai) | Apna licence, muft | Haan. Kamai karne wali app ke liye banane wale licence kharidne ki guzarish karte hain |
 | Python packages | Zyadatar MIT / BSD / Apache. edge-tts LGPL-3.0, pyttsx3 aur certifi MPL-2.0 | Haan, sabke licence text saath mein |
 
 ## Jo user ke PC par download hota hai

@@ -3,7 +3,7 @@ import os
 
 import pytest
 
-from core import library, paths, pipeline, render
+from core import library, paths, pipeline, render, style
 from core.studio import project
 
 ITEM = {"hook": "MCP kya hai?", "lines": ["Ek plug hai."], "cta": "", "caption": "MCP #ai"}
@@ -406,8 +406,23 @@ def test_a_changed_line_is_not_read_from_the_old_spelling(talking):
     folder = project.prepare(dict(ITEM, style={"say": ["एक", "दो"], "voices": ["a", "b"]}), {})
     project.change_line(folder, 2, "Naya plug", {})
     style = json.loads(_read(folder, "script.json"))["style"]
-    assert style == {"say": ["एक", ""], "voices": ["a", "b"]}
+    assert style == {"say": ["एक", ""], "voices": ["a", "b"], "tight": True}
     assert library.load_scripts()[0]["style"] == style
+
+
+def test_an_old_reel_keeps_the_pauses_its_scenes_were_made_for(talking, monkeypatch):
+    """Else changing one line would shorten every other scene and cut its animation off."""
+    asked, made = [], project.reel_render.line_timings
+    monkeypatch.setattr(project.reel_render, "line_timings", lambda script, cfg, *a, **k: (
+        asked.append(style.effective(script, cfg).get("tight")), made(script, cfg, *a, **k))[1])
+    folder = project.prepare(ITEM, {})
+    project.change_line(folder, 2, "Naya plug", {})
+    script = json.loads(_read(folder, "script.json"))
+    for look in ({}, {"voices": ["a", "b"]}):  # made before ClipCrop cut the silence; it did for several voices
+        with open(os.path.join(folder, "script.json"), "w", encoding="utf-8") as f:
+            json.dump(dict(script, style=look), f)
+        project.change_line(folder, 2, "Naya plug", {})
+    assert asked == [True, True, False, True]
 
 
 def test_change_line_works_for_hook_and_ending(talking):

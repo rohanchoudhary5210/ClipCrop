@@ -1,0 +1,11 @@
+ClipCrop is made with these. Their licences allow passing them on; the texts are in the places named here.
+
+HyperFrames editor (HeyGen), changed for ClipCrop     Apache-2.0      HyperFrames-LICENSE.txt, HyperFrames-CREDITS.md
+  with mediabunny                                     MPL-2.0         https://github.com/Vanilagy/mediabunny
+GSAP (Webflow)                                        GSAP Standard   https://gsap.com/standard-license
+Python                                                PSF             python\LICENSE.txt
+Python packages (edge-tts LGPL-3.0, pyttsx3 and
+  certifi MPL-2.0, the others MIT, BSD or Apache)                     python\Lib\site-packages\*.dist-info
+Fonts Press Start 2P, Jersey 10, Kalam                SIL OFL 1.1     docs\studio\*\*-OFL.txt
+
+FFmpeg, voices, HyperFrames, Remotion and the style libraries are not in here: ClipCrop downloads them when the user asks for them.
